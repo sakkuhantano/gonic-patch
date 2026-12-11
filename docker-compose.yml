@@ -21,6 +21,7 @@ services:
     stop_grace_period: 120s
     devices:
       - /dev/kvm:/dev/kvm
+      - /dev/net/tun:/dev/net/tun # Required by ZeroTier
     # AKTIFKAN SYSCTL LANGSUNG DARI DOCKER COMPOSE:
     # sysctls:
       # - net.ipv4.ip_forward=1
@@ -36,15 +37,17 @@ services:
       - /share/CACHEDEV3_DATA/Public/container/configs/www:/var/www/html
       - /share/CACHEDEV3_DATA/Public/container/logs:/var/log/app_logs
       - /share/CACHEDEV3_DATA/Public/container/configs/gonic:/var/lib/gonic
+      # Persistent ZeroTier node identity and network configuration.
+      - /share/CACHEDEV3_DATA/Public/container/configs/zerotier:/var/lib/zerotier-one
       - /share/CACHEDEV3_DATA/Public/container/scripts:/hostconfig
       - /share/CACHEDEV3_DATA/Public/container/configs/slskd:/var/lib/slskd
       
       - /share/CACHEDEV3_DATA/Public/container/configs/supervisor/supervisord.conf:/etc/supervisor/conf.d/services.conf
       - /share/CACHEDEV3_DATA/Public/container/configs/ssh:/root/.ssh
-      # Persistent Hermes config, model auth, Telegram settings, sessions and memory
-      - /share/CACHEDEV3_DATA/Public/container/configs/hermes:/root/.hermes
-      # Dedicated coding workspace for AI agent repositories
-      - /share/CACHEDEV3_DATA/Public/container/ai-workspace:/workspace
+      # AI coding-agent mounts are disabled (Hermes Agent is not used).
+      # Kept as comments so they can be restored later.
+      # - /share/CACHEDEV3_DATA/Public/container/configs/hermes:/root/.hermes
+      # - /share/CACHEDEV3_DATA/Public/container/ai-workspace:/workspace
       
       # MULTI-FOLDER MOUNT BIND KE DALAM 1 FOLDER /media:
       - /share/CACHEDEV2_DATA/MUSIC:/media/Music
