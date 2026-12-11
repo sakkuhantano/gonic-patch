@@ -701,27 +701,41 @@ RUN apt-get update && apt-get install -y \
 
 
 # ============================================================
-# AI CODING AGENTS: HERMES + HERDR
+# ZEROTIER ONE
+# The daemon is started by container-start.sh.
+# Keep /var/lib/zerotier-one on a persistent Docker bind mount.
 # ============================================================
+
+RUN curl -fsSL https://install.zerotier.com | bash \
+    && test -x /usr/sbin/zerotier-one \
+    && test -x /usr/sbin/zerotier-cli
+
+
+# ============================================================
+# AI CODING AGENTS: HERMES + HERDR (DISABLED)
+# ============================================================
+# Disabled because this ubuntu-services image does not need Hermes Agent.
+# The original setup is retained below as comments for future use.
+#
 # Persistent user data is mounted at /root/.hermes by docker-compose.
-ENV HERMES_HOME=/root/.hermes
-ENV PATH="/root/.local/bin:/usr/local/bin:/usr/local/sbin:/usr/sbin:/usr/bin:/sbin:/bin"
-
-RUN set -eux; \
-    mkdir -p /root/.hermes /workspace /usr/local/bin /etc/supervisor/conf.d; \
-    curl -fsSL https://hermes-agent.nousresearch.com/install.sh -o /tmp/install-hermes.sh; \
-    bash /tmp/install-hermes.sh --non-interactive --skip-browser --skip-computer-use; \
-    rm -f /tmp/install-hermes.sh; \
-    curl -fsSL https://herdr.dev/install.sh -o /tmp/install-herdr.sh; \
-    sh /tmp/install-herdr.sh; \
-    rm -f /tmp/install-herdr.sh; \
-    command -v hermes; \
-    command -v herdr
-
-COPY ai-setup.sh /usr/local/bin/ai-setup.sh
-COPY hermes-gateway-supervisor.sh /usr/local/bin/hermes-gateway-supervisor.sh
-COPY hermes-gateway.conf /etc/supervisor/conf.d/hermes-gateway.conf
-RUN chmod 0755 /usr/local/bin/ai-setup.sh /usr/local/bin/hermes-gateway-supervisor.sh
+# ENV HERMES_HOME=/root/.hermes
+# ENV PATH="/root/.local/bin:/usr/local/bin:/usr/local/sbin:/usr/sbin:/usr/bin:/sbin:/bin"
+#
+# RUN set -eux; \
+#     mkdir -p /root/.hermes /workspace /usr/local/bin /etc/supervisor/conf.d; \
+#     curl -fsSL https://hermes-agent.nousresearch.com/install.sh -o /tmp/install-hermes.sh; \
+#     bash /tmp/install-hermes.sh --non-interactive --skip-browser --skip-computer-use; \
+#     rm -f /tmp/install-hermes.sh; \
+#     curl -fsSL https://herdr.dev/install.sh -o /tmp/install-herdr.sh; \
+#     sh /tmp/install-herdr.sh; \
+#     rm -f /tmp/install-herdr.sh; \
+#     command -v hermes; \
+#     command -v herdr
+#
+# COPY ai-setup.sh /usr/local/bin/ai-setup.sh
+# COPY hermes-gateway-supervisor.sh /usr/local/bin/hermes-gateway-supervisor.sh
+# COPY hermes-gateway.conf /etc/supervisor/conf.d/hermes-gateway.conf
+# RUN chmod 0755 /usr/local/bin/ai-setup.sh /usr/local/bin/hermes-gateway-supervisor.sh
 
 # ============================================================
 # PHP 8.3
