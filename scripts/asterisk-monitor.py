@@ -78,9 +78,9 @@ def read_vpn_config():
             saved.get("zerotier_network_id", config["zerotier_network_id"])
         ).strip()
 
-        if re.match(r"^[0-9a-fA-F]{10,32}$", network_id):
+        if re.match(r"^[0-9a-fA-F]{16}$", network_id):
             config["zerotier_network_id"] = network_id
-        elif not network_id:
+        else:
             config["zerotier_network_id"] = ""
 
     except FileNotFoundError:
@@ -335,9 +335,16 @@ def start_tailscale():
     ready = False
     for _ in range(30):
         check = tailscale_command(["status"], 3)
-        if check["returncode"] == 0 or "needs login" in (
-            check["error"] + check["output"]
-        ).lower():
+        check_text = (check["error"] + " " + check["output"]).lower()
+        if (
+            check["returncode"] == 0
+            or "needs login" in check_text
+            or "logged out" in check_text
+            or (
+                os.path.exists(TAILSCALE_SOCKET)
+                and bool(find_process_ids("tailscaled"))
+            )
+        ):
             ready = True
             break
         time.sleep(1)
@@ -391,10 +398,16 @@ def start_tailscale():
         or bool(login_url)
     )
 
-    if up["returncode"] != 0 and not needs_login and not daemon_ready:
+    if up["returncode"] != 0 and not needs_login:
         return {
             "ok": False,
-            "error": up["error"] or up["output"] or "Tailscale gagal dijalankan."
+            "error": up["error"] or up["output"] or "Perintah tailscale up gagal."
+        }
+
+    if not daemon_ready:
+        return {
+            "ok": False,
+            "error": "tailscaled tidak berjalan setelah perintah start."
         }
 
     return {
@@ -477,7 +490,7 @@ def apply_vpn_provider(provider, network_id):
             "error": "Provider tidak valid. Pilih ZeroTier, Tailscale, atau Disabled."
         }
 
-    if network_id and not re.match(r"^[0-9a-fA-F]{10,32}$", network_id):
+    if network_id and not re.match(r"^[0-9a-fA-F]{16}$", network_id):
         return {
             "ok": False,
             "error": "Network ID ZeroTier tidak valid."
