@@ -17,11 +17,17 @@ services:
     cap_add:
       - NET_ADMIN
       - NET_RAW
+    environment:
+      # Select exactly one VPN: zerotier, tailscale, or none.
+      - VPN_PROVIDER=${VPN_PROVIDER:-zerotier}
+      - ZEROTIER_NETWORK_ID=${ZEROTIER_NETWORK_ID:-}
+      - TAILSCALE_AUTHKEY=${TAILSCALE_AUTHKEY:-}
+      - TAILSCALE_HOSTNAME=${TAILSCALE_HOSTNAME:-qnap-ubuntu-services}
     #entrypoint: ["/usr/local/bin/container-start.sh"]
     stop_grace_period: 120s
     devices:
       - /dev/kvm:/dev/kvm
-      - /dev/net/tun:/dev/net/tun # Required by ZeroTier
+      - /dev/net/tun:/dev/net/tun # Required by ZeroTier and Tailscale
     # AKTIFKAN SYSCTL LANGSUNG DARI DOCKER COMPOSE:
     # sysctls:
       # - net.ipv4.ip_forward=1
@@ -39,6 +45,8 @@ services:
       - /share/CACHEDEV3_DATA/Public/container/configs/gonic:/var/lib/gonic
       # Persistent ZeroTier node identity and network configuration.
       - /share/CACHEDEV3_DATA/Public/container/configs/zerotier:/var/lib/zerotier-one
+      # Persistent Tailscale node identity and configuration.
+      - /share/CACHEDEV3_DATA/Public/container/configs/tailscale:/var/lib/tailscale
       - /share/CACHEDEV3_DATA/Public/container/scripts:/hostconfig
       - /share/CACHEDEV3_DATA/Public/container/configs/slskd:/var/lib/slskd
       
