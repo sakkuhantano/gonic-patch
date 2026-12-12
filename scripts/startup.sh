@@ -31,19 +31,19 @@ echo "[Startup] Log sudah dikosongkan."
                     echo "[Container] ERROR: iptables-legacy not found; Tailscale subnet NAT is waiting."
                     nat_ready=-1
                 fi
-            elif iptables-legacy -t nat -C POSTROUTING \\
-                -s 100.64.0.0/10 \\
-                -d 192.168.10.0/26 \\
-                -o qvs0 \\
+            elif iptables-legacy -t nat -C POSTROUTING \
+                -s 100.64.0.0/10 \
+                -d 192.168.10.0/26 \
+                -o qvs0 \
                 -j MASQUERADE 2>/dev/null; then
                 if [ "$nat_ready" -ne 1 ]; then
                     echo "[Container] Tailscale subnet NAT rule is active."
                 fi
                 nat_ready=1
-            elif iptables-legacy -t nat -I POSTROUTING 1 \\
-                -s 100.64.0.0/10 \\
-                -d 192.168.10.0/26 \\
-                -o qvs0 \\
+            elif iptables-legacy -t nat -I POSTROUTING 1 \
+                -s 100.64.0.0/10 \
+                -d 192.168.10.0/26 \
+                -o qvs0 \
                 -j MASQUERADE; then
                 echo "[Container] Tailscale subnet NAT rule installed."
                 nat_ready=1
