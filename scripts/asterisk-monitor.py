@@ -55,7 +55,7 @@ TAILSCALE_CLI = shutil.which("tailscale") or "/usr/bin/tailscale"
 TAILSCALE_SOCKET = "/var/run/tailscale/tailscaled.sock"
 VPN_CONFIG_FILE = os.environ.get(
     "VPN_MANAGER_CONFIG",
-    "/hostconfig/vpn-manager.json"
+    "/var/lib/vpn-manager/vpn-manager.json"
 )
 VPN_PROVIDERS = ("zerotier", "tailscale", "none")
 
