@@ -490,11 +490,16 @@ def apply_vpn_provider(provider, network_id):
             "error": "Provider tidak valid. Pilih ZeroTier, Tailscale, atau Disabled."
         }
 
-    if network_id and not re.match(r"^[0-9a-fA-F]{16}$", network_id):
-        return {
-            "ok": False,
-            "error": "Network ID ZeroTier tidak valid."
-        }
+    if provider == "zerotier":
+        if network_id and not re.match(r"^[0-9a-fA-F]{16}$", network_id):
+            return {
+                "ok": False,
+                "error": "Network ID ZeroTier harus tepat 16 karakter heksadesimal."
+            }
+    else:
+        # The ZeroTier network ID is retained when switching to another
+        # provider so it does not need to be typed again later.
+        network_id = read_vpn_config()["zerotier_network_id"]
 
     # Always stop both daemons first so only one VPN remains active.
     stop_vpn_provider("tailscale")
