@@ -383,11 +383,6 @@ async function applyVpnProvider() {
             data.login_url.indexOf("https://login.tailscale.com/") === 0) {
             message += " Login: " + data.login_url;
 
-            document.getElementById("vpnStatus").innerHTML +=
-                "<div class='mt-2'><a class='btn btn-sm btn-outline-primary' " +
-                "href='" + escapeHtml(data.login_url) +
-                "' target='_blank' rel='noopener noreferrer'>" +
-                "Open Tailscale Login</a></div>";
         }
 
         showMessage(message, "success");
