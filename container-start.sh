@@ -25,7 +25,7 @@ echo "[Container] Permission aria2 selesai."
 # ============================================================
 # VPN PROVIDER
 # The same manager is used by startup and the Web UI API.
-# A saved Web UI selection in /hostconfig/vpn-manager.json takes
+# A saved Web UI selection in /var/lib/vpn-manager/vpn-manager.json takes
 # precedence over the initial VPN_PROVIDER environment variable.
 # ============================================================
 
