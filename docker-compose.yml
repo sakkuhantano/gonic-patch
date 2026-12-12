@@ -47,6 +47,8 @@ services:
       - /share/CACHEDEV3_DATA/Public/container/configs/zerotier:/var/lib/zerotier-one
       # Persistent Tailscale node identity and configuration.
       - /share/CACHEDEV3_DATA/Public/container/configs/tailscale:/var/lib/tailscale
+      # Persistent provider selection used by the VPN Web UI and container startup.
+      - /share/CACHEDEV3_DATA/Public/container/configs/vpn-manager:/var/lib/vpn-manager
       - /share/CACHEDEV3_DATA/Public/container/scripts:/hostconfig
       - /share/CACHEDEV3_DATA/Public/container/configs/slskd:/var/lib/slskd
       

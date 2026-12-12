@@ -661,6 +661,7 @@ RUN apt-get update && apt-get install -y \
     ffmpeg \
     inotify-tools \
     supervisor \
+    python3 \
     iptables \
     iproute2 \
     openssh-server \

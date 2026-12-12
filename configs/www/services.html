@@ -56,6 +56,23 @@
         #message {
             min-height: 24px;
         }
+
+        .vpn-card {
+            border: 1px solid #dee2e6;
+        }
+
+        .vpn-status {
+            font-size: 0.9rem;
+            overflow-wrap: anywhere;
+        }
+
+        .vpn-status pre {
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+            font-size: 0.78rem;
+            max-height: 120px;
+            margin: 0;
+        }
     </style>
 </head>
 
@@ -83,6 +100,61 @@
 
     <div id="message"></div>
 
+    <div class="card vpn-card shadow-sm mb-4">
+        <div class="card-body">
+            <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+                <div>
+                    <h5 class="mb-1">VPN Connection</h5>
+                    <div class="text-muted small">
+                        Pilih satu provider. Saat provider diganti, VPN sebelumnya akan dihentikan terlebih dahulu.
+                    </div>
+                </div>
+                <span id="vpnActiveBadge" class="badge text-bg-secondary">Checking...</span>
+            </div>
+
+            <div class="row g-3 align-items-end">
+                <div class="col-12 col-md-4">
+                    <label for="vpnProvider" class="form-label">VPN Provider</label>
+                    <select id="vpnProvider" class="form-select">
+                        <option value="zerotier">ZeroTier</option>
+                        <option value="tailscale">Tailscale</option>
+                        <option value="none">Disabled</option>
+                    </select>
+                </div>
+
+                <div class="col-12 col-md-5" id="zerotierNetworkGroup">
+                    <label for="vpnNetworkId" class="form-label">ZeroTier Network ID</label>
+                    <input
+                        id="vpnNetworkId"
+                        type="text"
+                        class="form-control"
+                        placeholder="16-digit Network ID"
+                        maxlength="32"
+                        autocomplete="off">
+                </div>
+
+                <div class="col-12 col-md-3">
+                    <button
+                        id="vpnApplyButton"
+                        class="btn btn-primary w-100"
+                        onclick="applyVpnProvider()">
+                        Apply / Switch
+                    </button>
+                </div>
+            </div>
+
+            <div class="small text-muted mt-2">
+                Tailscale menggunakan <code>TAILSCALE_AUTHKEY</code> dari konfigurasi container bila tersedia.
+                Tanpa auth key, API akan menampilkan tautan login Tailscale.
+            </div>
+
+            <hr>
+
+            <div id="vpnStatus" class="vpn-status">
+                <span class="text-muted">Membaca status VPN...</span>
+            </div>
+        </div>
+    </div>
 
     <div
         id="services"
@@ -158,6 +230,186 @@ function clearMessage() {
 }
 
 
+
+function updateVpnProviderFields() {
+    const provider = document.getElementById("vpnProvider").value;
+    const group = document.getElementById("zerotierNetworkGroup");
+    group.style.display = provider === "zerotier" ? "" : "none";
+}
+
+
+function renderVpnStatus(data) {
+    const status = document.getElementById("vpnStatus");
+    const badge = document.getElementById("vpnActiveBadge");
+    const providerSelect = document.getElementById("vpnProvider");
+    const networkInput = document.getElementById("vpnNetworkId");
+
+    const configured = data.provider || "none";
+    const active = data.active || "none";
+
+    if (document.activeElement !== providerSelect) {
+        providerSelect.value = configured;
+    }
+
+    if (document.activeElement !== networkInput) {
+        networkInput.value = data.zerotier_network_id || "";
+    }
+
+    updateVpnProviderFields();
+
+    if (active === "none") {
+        badge.className = "badge text-bg-secondary";
+        badge.textContent = configured === "none"
+            ? "VPN Disabled"
+            : "Daemon stopped";
+    } else {
+        badge.className = "badge text-bg-success";
+        badge.textContent = active.toUpperCase() + " running";
+    }
+
+    let html = "<div class='row g-2'>" +
+        "<div class='col-12 col-md-4'><strong>Configured:</strong> " +
+        escapeHtml(configured) + "</div>" +
+        "<div class='col-12 col-md-4'><strong>Running:</strong> " +
+        escapeHtml(active) + "</div></div>";
+
+    if (data.zerotier && data.zerotier.running) {
+        html += "<div class='mt-2'><strong>ZeroTier</strong>" +
+            "<div class='text-muted small'>" +
+            escapeHtml(data.zerotier.info || "Daemon running") +
+            "</div>" +
+            (data.zerotier.networks
+                ? "<pre class='mt-1'>" + escapeHtml(data.zerotier.networks) + "</pre>"
+                : "") +
+            "</div>";
+    }
+
+    if (data.tailscale && data.tailscale.running) {
+        const ips = Array.isArray(data.tailscale.ips)
+            ? data.tailscale.ips.join(", ")
+            : "";
+
+        html += "<div class='mt-2'><strong>Tailscale</strong>" +
+            "<div class='text-muted small'>State: " +
+            escapeHtml(data.tailscale.state || "Running") +
+            (data.tailscale.hostname
+                ? " · Host: " + escapeHtml(data.tailscale.hostname)
+                : "") +
+            (ips ? " · IP: " + escapeHtml(ips) : "") +
+            "</div></div>";
+    }
+
+    status.innerHTML = html;
+}
+
+
+async function loadVpn() {
+    const status = document.getElementById("vpnStatus");
+
+    try {
+        const response = await fetch(API + "/status", {
+            cache: "no-store"
+        });
+
+        if (!response.ok) {
+            throw new Error("HTTP " + response.status);
+        }
+
+        const data = await response.json();
+
+        if (!data.ok) {
+            throw new Error(data.error || "VPN status error");
+        }
+
+        renderVpnStatus(data.vpn || {});
+
+    } catch (error) {
+        status.innerHTML =
+            "<div class='text-danger'>Tidak bisa mengambil status VPN: " +
+            escapeHtml(error.message) + "</div>";
+
+        document.getElementById("vpnActiveBadge").className =
+            "badge text-bg-warning";
+        document.getElementById("vpnActiveBadge").textContent =
+            "Status unavailable";
+    }
+}
+
+
+async function applyVpnProvider() {
+    const provider = document.getElementById("vpnProvider").value;
+    const networkId = document.getElementById("vpnNetworkId").value.trim();
+
+    const label = provider === "none"
+        ? "Disable VPN"
+        : "Switch VPN to " + provider;
+
+    if (!confirm(label + "? VPN yang sedang aktif akan dihentikan.")) {
+        return;
+    }
+
+    const button = document.getElementById("vpnApplyButton");
+    button.disabled = true;
+    button.textContent = "Applying...";
+
+    showMessage(label + "...", "info");
+
+    try {
+        const response = await fetch(API + "/control", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                service: "vpn",
+                action: "apply",
+                provider: provider,
+                network_id: networkId
+            })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok || !data.ok) {
+            throw new Error(data.error || data.message || "VPN operation failed");
+        }
+
+        let message = data.message || (provider + " applied.");
+        if (data.output) {
+            message += " " + data.output;
+        }
+        if (data.join) {
+            message += " " + data.join;
+        }
+        if (data.login_url &&
+            data.login_url.indexOf("https://login.tailscale.com/") === 0) {
+            message += " Login: " + data.login_url;
+
+        }
+
+        showMessage(message, "success");
+        await loadVpn();
+
+        if (data.login_url &&
+            data.login_url.indexOf("https://login.tailscale.com/") === 0) {
+            document.getElementById("vpnStatus").innerHTML +=
+                "<div class='mt-2'><a class='btn btn-sm btn-outline-primary' " +
+                "href='" + escapeHtml(data.login_url) +
+                "' target='_blank' rel='noopener noreferrer'>" +
+                "Open Tailscale Login</a></div>";
+        }
+
+    } catch (error) {
+        showMessage("VPN gagal diubah: " + error.message, "danger");
+        await loadVpn();
+
+    } finally {
+        button.disabled = false;
+        button.textContent = "Apply / Switch";
+    }
+}
+
+
 async function loadServices() {
 
     const container =
@@ -204,6 +456,7 @@ async function loadServices() {
 
 
         renderServices(data.services);
+        renderVpnStatus(data.vpn || {});
 
 
     } catch (error) {
@@ -489,10 +742,15 @@ async function controlService(
 }
 
 
+document.getElementById("vpnProvider").addEventListener(
+    "change",
+    updateVpnProviderFields
+);
+
 loadServices();
 
 
-// Refresh otomatis setiap 10 detik
+// Refresh otomatis setiap 30 detik
 setInterval(
     loadServices,
     30000
