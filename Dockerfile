@@ -1014,7 +1014,11 @@ RUN mkdir -p \
 
 COPY container-start.sh /usr/local/bin/container-start.sh
 
-RUN chmod +x /usr/local/bin/container-start.sh
+# Git checkouts created on Windows may convert shell scripts to CRLF.
+# Normalize the entrypoint so the kernel can always resolve /bin/bash.
+RUN sed -i 's/\r$//' /usr/local/bin/container-start.sh \
+    && chmod 0755 /usr/local/bin/container-start.sh \
+    && test -x /usr/local/bin/container-start.sh
 
 
 # ============================================================
