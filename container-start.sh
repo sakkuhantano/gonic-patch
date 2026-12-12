@@ -66,16 +66,16 @@ fi
 
         if ! command -v iptables-legacy >/dev/null 2>&1; then
             echo "[Container] WARNING: iptables-legacy not found; Tailscale subnet NAT skipped."
-        elif iptables-legacy -t nat -C POSTROUTING \\
-            -s 100.64.0.0/10 \\
-            -d 192.168.10.0/26 \\
-            -o qvs0 \\
+        elif iptables-legacy -t nat -C POSTROUTING \
+            -s 100.64.0.0/10 \
+            -d 192.168.10.0/26 \
+            -o qvs0 \
             -j MASQUERADE 2>/dev/null; then
             echo "[Container] Tailscale subnet NAT rule already exists."
-        elif iptables-legacy -t nat -I POSTROUTING 1 \\
-            -s 100.64.0.0/10 \\
-            -d 192.168.10.0/26 \\
-            -o qvs0 \\
+        elif iptables-legacy -t nat -I POSTROUTING 1 \
+            -s 100.64.0.0/10 \
+            -d 192.168.10.0/26 \
+            -o qvs0 \
             -j MASQUERADE; then
             echo "[Container] Tailscale subnet NAT rule installed."
         else
