@@ -454,7 +454,8 @@ def start_tailscale():
     up_args = [
         "up",
         "--hostname=" + hostname,
-        "--accept-dns=false"
+        "--accept-dns=false",
+        "--advertise-routes=192.168.10.0/26"
     ]
 
     authkey = os.environ.get("TAILSCALE_AUTHKEY", "").strip()
