@@ -59,6 +59,16 @@ VPN_CONFIG_FILE = os.environ.get(
 )
 VPN_PROVIDERS = ("zerotier", "tailscale", "none")
 
+# QNAP host-network subnet-router rules.
+# Keep these values aligned with the QNAP LAN and current ZeroTier network.
+IPTABLES_LEGACY = shutil.which("iptables-legacy") or "iptables-legacy"
+VPN_LAN_INTERFACE = "qvs0"
+VPN_LAN_CIDR = "192.168.10.0/26"
+VPN_LAN_IP = "192.168.10.2/32"
+TAILSCALE_CLIENT_CIDR = "100.64.0.0/10"
+ZEROTIER_CLIENT_CIDR = "10.147.20.0/24"
+ZEROTIER_RULE_PRIORITY = "20006"
+
 
 def read_vpn_config():
     config = {
@@ -424,6 +434,261 @@ def start_tailscale():
     }
 
 
+
+def _iptables_nat_rule_exists(rule):
+    check = run_command(
+        [IPTABLES_LEGACY, "-t", "nat", "-C", "POSTROUTING"] + list(rule),
+        5
+    )
+    return check["returncode"] == 0
+
+
+def _ensure_iptables_nat_rule(rule, description):
+    if _iptables_nat_rule_exists(rule):
+        return True, description + " sudah ada."
+
+    result = run_command(
+        [IPTABLES_LEGACY, "-t", "nat", "-I", "POSTROUTING", "1"] + list(rule),
+        5
+    )
+    if result["returncode"] == 0:
+        return True, description + " dipasang."
+
+    return False, (
+        "Gagal memasang " + description + ": " +
+        (result["error"] or result["output"] or "iptables-legacy error")
+    )
+
+
+def _remove_iptables_nat_rule(rule, description):
+    removed = 0
+
+    # Bounded cleanup also removes duplicates left by older manual commands.
+    for _ in range(16):
+        if not _iptables_nat_rule_exists(rule):
+            if removed:
+                return True, description + " dihapus (%s rule)." % removed
+            return True, description + " tidak aktif."
+
+        result = run_command(
+            [IPTABLES_LEGACY, "-t", "nat", "-D", "POSTROUTING"] + list(rule),
+            5
+        )
+        if result["returncode"] != 0:
+            return False, (
+                "Gagal menghapus " + description + ": " +
+                (result["error"] or result["output"] or "iptables-legacy error")
+            )
+        removed += 1
+
+    if _iptables_nat_rule_exists(rule):
+        return False, description + " masih memiliki duplikasi setelah 16 percobaan."
+
+    return True, description + " dihapus (%s rule)." % removed
+
+
+def _zerotier_policy_rule_exists():
+    result = run_command(["ip", "-4", "rule", "show"], 5)
+    if result["returncode"] != 0:
+        return False
+
+    marker = (
+        "from 192.168.10.2 to 10.147.20.0/24 lookup main"
+    )
+    return any(
+        line.strip().startswith(ZEROTIER_RULE_PRIORITY + ":") and marker in line
+        for line in result["output"].splitlines()
+    )
+
+
+def _ensure_zerotier_policy_rule():
+    if _zerotier_policy_rule_exists():
+        return True, "ZeroTier policy-routing exception sudah ada."
+
+    result = run_command(
+        [
+            "ip", "-4", "rule", "add",
+            "priority", ZEROTIER_RULE_PRIORITY,
+            "from", VPN_LAN_IP,
+            "to", ZEROTIER_CLIENT_CIDR,
+            "lookup", "main"
+        ],
+        5
+    )
+    if result["returncode"] == 0:
+        run_command(["ip", "route", "flush", "cache"], 5)
+        return True, "ZeroTier policy-routing exception dipasang."
+
+    # The rule may have been added by another concurrent call.
+    if _zerotier_policy_rule_exists():
+        return True, "ZeroTier policy-routing exception sudah ada."
+
+    return False, (
+        "Gagal memasang ZeroTier policy-routing exception: " +
+        (result["error"] or result["output"] or "ip rule error")
+    )
+
+
+def _remove_zerotier_policy_rule():
+    removed = 0
+    command = [
+        "ip", "-4", "rule", "del",
+        "priority", ZEROTIER_RULE_PRIORITY,
+        "from", VPN_LAN_IP,
+        "to", ZEROTIER_CLIENT_CIDR,
+        "lookup", "main"
+    ]
+
+    # Bounded cleanup avoids leaving duplicate copies of this exact rule.
+    for _ in range(8):
+        if not _zerotier_policy_rule_exists():
+            if removed:
+                run_command(["ip", "route", "flush", "cache"], 5)
+                return True, "ZeroTier policy-routing exception dihapus."
+            return True, "ZeroTier policy-routing exception tidak aktif."
+
+        result = run_command(command, 5)
+        if result["returncode"] != 0:
+            if not _zerotier_policy_rule_exists():
+                break
+            return False, (
+                "Gagal menghapus ZeroTier policy-routing exception: " +
+                (result["error"] or result["output"] or "ip rule error")
+            )
+        removed += 1
+
+    if _zerotier_policy_rule_exists():
+        return False, "ZeroTier policy-routing exception masih tersisa."
+
+    if removed:
+        run_command(["ip", "route", "flush", "cache"], 5)
+    return True, "ZeroTier policy-routing exception dihapus."
+
+
+def sync_vpn_network_rules():
+    """
+    Apply only the subnet-router rules for the VPN daemon that is running.
+    The Web UI switch handler and container startup both call this function.
+    """
+    tailscale_running = bool(find_process_ids("tailscaled"))
+    zerotier_running = bool(find_process_ids("zerotier-one"))
+
+    if tailscale_running and zerotier_running:
+        return {
+            "ok": False,
+            "provider": "conflict",
+            "error": (
+                "Tailscale dan ZeroTier terdeteksi berjalan bersamaan. "
+                "Network rules tidak diubah untuk menghindari routing bercampur."
+            )
+        }
+
+    # QNAP LAN interface is required by all three rules.
+    lan_ready = False
+    for _ in range(15):
+        check = run_command(["ip", "link", "show", VPN_LAN_INTERFACE], 3)
+        if check["returncode"] == 0:
+            lan_ready = True
+            break
+        time.sleep(1)
+
+    if not lan_ready:
+        return {
+            "ok": False,
+            "provider": "unknown",
+            "error": "Interface QNAP %s belum tersedia." % VPN_LAN_INTERFACE
+        }
+
+    tailscale_nat = [
+        "-s", TAILSCALE_CLIENT_CIDR,
+        "-d", VPN_LAN_CIDR,
+        "-o", VPN_LAN_INTERFACE,
+        "-j", "MASQUERADE"
+    ]
+    zerotier_nat = [
+        "-s", ZEROTIER_CLIENT_CIDR,
+        "-d", VPN_LAN_CIDR,
+        "-o", VPN_LAN_INTERFACE,
+        "-j", "MASQUERADE"
+    ]
+
+    messages = []
+    errors = []
+
+    if tailscale_running:
+        provider = "tailscale"
+
+        ok, message = _remove_iptables_nat_rule(
+            zerotier_nat, "ZeroTier subnet NAT"
+        )
+        messages.append(message)
+        if not ok:
+            errors.append(message)
+
+        ok, message = _remove_zerotier_policy_rule()
+        messages.append(message)
+        if not ok:
+            errors.append(message)
+
+        ok, message = _ensure_iptables_nat_rule(
+            tailscale_nat, "Tailscale subnet NAT"
+        )
+        messages.append(message)
+        if not ok:
+            errors.append(message)
+
+    elif zerotier_running:
+        provider = "zerotier"
+
+        ok, message = _remove_iptables_nat_rule(
+            tailscale_nat, "Tailscale subnet NAT"
+        )
+        messages.append(message)
+        if not ok:
+            errors.append(message)
+
+        ok, message = _ensure_iptables_nat_rule(
+            zerotier_nat, "ZeroTier subnet NAT"
+        )
+        messages.append(message)
+        if not ok:
+            errors.append(message)
+
+        ok, message = _ensure_zerotier_policy_rule()
+        messages.append(message)
+        if not ok:
+            errors.append(message)
+
+    else:
+        provider = "none"
+
+        ok, message = _remove_iptables_nat_rule(
+            tailscale_nat, "Tailscale subnet NAT"
+        )
+        messages.append(message)
+        if not ok:
+            errors.append(message)
+
+        ok, message = _remove_iptables_nat_rule(
+            zerotier_nat, "ZeroTier subnet NAT"
+        )
+        messages.append(message)
+        if not ok:
+            errors.append(message)
+
+        ok, message = _remove_zerotier_policy_rule()
+        messages.append(message)
+        if not ok:
+            errors.append(message)
+
+    return {
+        "ok": not errors,
+        "provider": provider,
+        "output": " ".join(messages),
+        "error": "; ".join(errors)
+    }
+
+
 def get_vpn_status():
     config = read_vpn_config()
 
@@ -516,16 +781,35 @@ def apply_vpn_provider(provider, network_id):
     stop_vpn_provider("zerotier")
 
     if provider == "none":
-        return {
+        result = {
             "ok": True,
             "provider": "none",
             "message": "VPN dinonaktifkan."
         }
+    elif provider == "zerotier":
+        result = start_zerotier(network_id)
+    else:
+        result = start_tailscale()
 
-    if provider == "zerotier":
-        return start_zerotier(network_id)
+    # Apply/clean subnet-router rules on every switch, based on the daemon
+    # that is actually running (not only the saved provider selection).
+    rules = sync_vpn_network_rules()
+    result["network_rules_ok"] = bool(rules.get("ok"))
 
-    return start_tailscale()
+    rule_output = rules.get("output", "")
+    if not rules.get("ok"):
+        rule_output = "WARNING: network rules belum lengkap: " + (
+            rules.get("error") or "unknown error"
+        )
+
+    if rule_output:
+        existing_output = str(result.get("output", "")).strip()
+        result["output"] = (
+            existing_output + " | " + rule_output
+            if existing_output else rule_output
+        )
+
+    return result
 
 
 def initialize_vpn_from_config():
@@ -1531,6 +1815,20 @@ if __name__ == "__main__":
     if "--init-vpn" in sys.argv:
         initialize_vpn_from_config()
         sys.exit(0)
+
+    if "--sync-vpn-rules" in sys.argv:
+        result = sync_vpn_network_rules()
+        if result.get("ok"):
+            print("[VPN] %s: %s" % (
+                result.get("provider", "unknown"),
+                result.get("output", "network rules synchronized")
+            ))
+            sys.exit(0)
+
+        print("[VPN] NETWORK RULE ERROR: %s" % (
+            result.get("error", "Unknown error")
+        ))
+        sys.exit(1)
 
     print(
         "[Asterisk Monitor] Starting..."
