@@ -307,7 +307,7 @@ async function loadVpn() {
     const status = document.getElementById("vpnStatus");
 
     try {
-        const response = await fetch(API + "/vpn/status", {
+        const response = await fetch(API + "/status", {
             cache: "no-store"
         });
 
@@ -321,7 +321,7 @@ async function loadVpn() {
             throw new Error(data.error || "VPN status error");
         }
 
-        renderVpnStatus(data);
+        renderVpnStatus(data.vpn || {});
 
     } catch (error) {
         status.innerHTML =
@@ -355,12 +355,14 @@ async function applyVpnProvider() {
     showMessage(label + "...", "info");
 
     try {
-        const response = await fetch(API + "/vpn/control", {
+        const response = await fetch(API + "/control", {
             method: "POST",
             headers: {
                 "Content-Type": "application/json"
             },
             body: JSON.stringify({
+                service: "vpn",
+                action: "apply",
                 provider: provider,
                 network_id: networkId
             })
@@ -454,6 +456,7 @@ async function loadServices() {
 
 
         renderServices(data.services);
+        renderVpnStatus(data.vpn || {});
 
 
     } catch (error) {
@@ -745,14 +748,13 @@ document.getElementById("vpnProvider").addEventListener(
 );
 
 loadServices();
-loadVpn();
 
 
 // Refresh otomatis setiap 30 detik
-setInterval(function () {
-    loadServices();
-    loadVpn();
-}, 30000);
+setInterval(
+    loadServices,
+    30000
+);
 
 </script>
 
