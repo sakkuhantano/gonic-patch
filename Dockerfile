@@ -710,6 +710,16 @@ RUN curl -fsSL https://install.zerotier.com | bash \
     && test -x /usr/sbin/zerotier-one \
     && test -x /usr/sbin/zerotier-cli
 
+# ============================================================
+# TAILSCALE
+# Installed alongside ZeroTier; container-start.sh starts only
+# the provider selected by VPN_PROVIDER.
+# ============================================================
+
+RUN curl -fsSL https://tailscale.com/install.sh | sh \
+    && command -v tailscaled \
+    && command -v tailscale
+
 
 # ============================================================
 # AI CODING AGENTS: HERMES + HERDR (DISABLED)
