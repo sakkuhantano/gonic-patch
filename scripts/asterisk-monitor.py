@@ -973,6 +973,7 @@ def get_service_status():
             "ok": True,
             "supervisorctl": SUPERVISORCTL,
             "services": services,
+            "vpn": get_vpn_status(),
             "error": error
         }
 
@@ -1392,10 +1393,22 @@ class Handler(BaseHTTPRequestHandler):
                 ).strip()
 
 
-                result = control_service(
-                    action,
-                    service
-                )
+                if service == "vpn":
+                    if action not in ("apply", "switch"):
+                        result = {
+                            "ok": False,
+                            "error": "Action VPN tidak diizinkan"
+                        }
+                    else:
+                        result = apply_vpn_provider(
+                            data.get("provider"),
+                            data.get("network_id", "")
+                        )
+                else:
+                    result = control_service(
+                        action,
+                        service
+                    )
 
 
                 self.send_json(
