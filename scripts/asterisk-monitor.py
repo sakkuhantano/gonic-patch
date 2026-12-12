@@ -904,8 +904,13 @@ def apply_vpn_provider(provider, network_id):
 
     rule_output = rules.get("output", "")
     if not rules.get("ok"):
-        rule_output = "WARNING: network rules belum lengkap: " + (
-            rules.get("error") or "unknown error"
+        rule_error = rules.get("error") or "unknown error"
+        rule_output = "WARNING: network rules belum lengkap: " + rule_error
+        result["ok"] = False
+        existing_error = str(result.get("error", "")).strip()
+        result["error"] = (
+            existing_error + " | " + rule_error
+            if existing_error else rule_error
         )
 
     if rule_output:
