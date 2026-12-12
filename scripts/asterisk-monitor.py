@@ -646,7 +646,7 @@ def _remove_zerotier_policy_rule():
     return True, "ZeroTier policy-routing exception dihapus."
 
 
-def sync_vpn_network_rules(force_none=False):
+def sync_vpn_network_rules(force_none=False, lan_wait_seconds=15):
     """
     Apply only the subnet-router rules for the VPN daemon that is running.
 
@@ -681,7 +681,12 @@ def sync_vpn_network_rules(force_none=False):
     # Cleanup must still work if the interface is temporarily unavailable.
     if provider != "none":
         lan_ready = False
-        for _ in range(15):
+        try:
+            wait_seconds = max(1, min(int(lan_wait_seconds), 180))
+        except (TypeError, ValueError):
+            wait_seconds = 15
+
+        for _ in range(wait_seconds):
             check = run_command(["ip", "link", "show", VPN_LAN_INTERFACE], 3)
             if check["returncode"] == 0:
                 lan_ready = True
@@ -1935,7 +1940,10 @@ if __name__ == "__main__":
 
     if "--sync-vpn-rules" in sys.argv:
         saved_provider = read_vpn_config()["provider"]
-        result = sync_vpn_network_rules(force_none=(saved_provider == "none"))
+        result = sync_vpn_network_rules(
+            force_none=(saved_provider == "none"),
+            lan_wait_seconds=120
+        )
         if result.get("ok"):
             print("[VPN] %s: %s" % (
                 result.get("provider", "unknown"),
