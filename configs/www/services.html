@@ -173,6 +173,18 @@
 
 const API = "/services";
 
+// Existing Web UI routes exposed by Nginx on port 81.
+// Relative paths preserve the current hostname, protocol, and port.
+const SERVICE_WEB_UI = Object.freeze({
+    asterisk: "/asterisk",
+    aria2: "/aria2/",
+    adguardhome: "/adguard/",
+    filebrowser: "/filebrowser/",
+    mitmproxy: "/mitm/",
+    gonic: "/gonic/",
+    slskd: "/soulseek/"
+});
+
 
 function escapeHtml(value) {
 
@@ -517,6 +529,8 @@ function renderServices(services) {
         const allowed =
             service.allowed === true;
 
+        const webUiUrl = SERVICE_WEB_UI[service.name] || "";
+
 
         html += `
 
@@ -561,6 +575,22 @@ function renderServices(services) {
                             ? `
                             <div class="service-info mt-2">
                                 ${info}
+                            </div>
+                            `
+                            : ""
+                        }
+
+                        ${
+                            webUiUrl
+                            ? `
+                            <div class="mt-3">
+                                <a
+                                    class="btn btn-sm btn-outline-primary"
+                                    href="${webUiUrl}"
+                                    target="_blank"
+                                    rel="noopener noreferrer">
+                                    Open Web UI ↗
+                                </a>
                             </div>
                             `
                             : ""
