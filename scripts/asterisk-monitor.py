@@ -67,6 +67,7 @@ VPN_LAN_CIDR = "192.168.10.0/26"
 VPN_LAN_IP = "192.168.10.2/32"
 TAILSCALE_CLIENT_CIDR = "100.64.0.0/10"
 ZEROTIER_CLIENT_CIDR = "10.147.20.0/24"
+LEGACY_ZEROTIER_CLIENT_CIDR = "192.168.191.0/24"
 ZEROTIER_RULE_PRIORITY = "20006"
 
 
@@ -611,9 +612,23 @@ def sync_vpn_network_rules():
         "-o", VPN_LAN_INTERFACE,
         "-j", "MASQUERADE"
     ]
+    legacy_zerotier_nat = [
+        "-s", LEGACY_ZEROTIER_CLIENT_CIDR,
+        "-d", VPN_LAN_CIDR,
+        "-o", VPN_LAN_INTERFACE,
+        "-j", "MASQUERADE"
+    ]
 
     messages = []
     errors = []
+
+    # Remove the obsolete NAT rule from the retired ZeroTier network.
+    ok, message = _remove_iptables_nat_rule(
+        legacy_zerotier_nat, "Legacy ZeroTier subnet NAT"
+    )
+    messages.append(message)
+    if not ok:
+        errors.append(message)
 
     if tailscale_running:
         provider = "tailscale"
