@@ -801,11 +801,20 @@ RUN curl -fsSL https://install.zerotier.com | bash \
 
 WORKDIR /usr/src
 
-RUN wget https://downloads.asterisk.org/pub/telephony/asterisk/asterisk-22.11.0.tar.gz \
-    && tar xzf asterisk-22.11.0.tar.gz \
-    && rm asterisk-22.11.0.tar.gz
+# Pin the current Asterisk 22 LTS release.
+ARG ASTERISK_VERSION=22.12.0
 
-WORKDIR /usr/src/asterisk-22.11.0
+RUN set -eux; \
+    ARCHIVE="asterisk-${ASTERISK_VERSION}.tar.gz"; \
+    CHECKSUM="${ARCHIVE}.sha256"; \
+    BASE_URL="https://downloads.asterisk.org/pub/telephony/asterisk/releases"; \
+    wget -O "${ARCHIVE}" "${BASE_URL}/${ARCHIVE}"; \
+    wget -O "${CHECKSUM}" "${BASE_URL}/asterisk-${ASTERISK_VERSION}.sha256"; \
+    sha256sum -c "${CHECKSUM}"; \
+    tar xzf "${ARCHIVE}"; \
+    rm -f "${ARCHIVE}" "${CHECKSUM}"
+
+WORKDIR /usr/src/asterisk-${ASTERISK_VERSION}
 
 RUN contrib/scripts/install_prereq
 
