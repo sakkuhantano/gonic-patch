@@ -501,10 +501,8 @@ def apply_vpn_provider(provider, network_id):
         # provider so it does not need to be typed again later.
         network_id = read_vpn_config()["zerotier_network_id"]
 
-    # Always stop both daemons first so only one VPN remains active.
-    stop_vpn_provider("tailscale")
-    stop_vpn_provider("zerotier")
-
+    # Persist the requested selection before stopping the current VPN.
+    # If the config volume is unavailable, keep the existing connection up.
     try:
         write_vpn_config(provider, network_id)
     except Exception as exc:
@@ -512,6 +510,10 @@ def apply_vpn_provider(provider, network_id):
             "ok": False,
             "error": "Gagal menyimpan konfigurasi VPN: " + str(exc)
         }
+
+    # Always stop both daemons first so only one VPN remains active.
+    stop_vpn_provider("tailscale")
+    stop_vpn_provider("zerotier")
 
     if provider == "none":
         return {
