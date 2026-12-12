@@ -253,11 +253,90 @@ def stop_vpn_provider(provider):
         stop_processes("zerotier-one")
 
 
+def prepare_zerotier_tun_device():
+    """
+    Make /dev/net/tun accessible to the ZeroTier service before launch.
+
+    The container entrypoint runs as root. Debian/Ubuntu ZeroTier packages
+    may then drop the daemon privileges to the dedicated zerotier-one user.
+    Use that account's actual primary GID instead of hard-coding UID/GID 999.
+    """
+    tun_device = "/dev/net/tun"
+
+    if not os.path.exists(tun_device):
+        return False, "%s tidak ditemukan; pastikan device di-mount ke container." % tun_device
+
+    service_user = run_command(["id", "-u", "zerotier-one"], 3)
+
+    if service_user["returncode"] == 0:
+        service_group = run_command(["id", "-g", "zerotier-one"], 3)
+        group_id = service_group["output"].strip()
+
+        if not re.match(r"^[0-9]+$", group_id):
+            return False, (
+                "Tidak bisa membaca GID akun zerotier-one: " +
+                (service_group["error"] or service_group["output"])
+            )
+
+        group_change = run_command(["chgrp", group_id, tun_device], 3)
+        if group_change["returncode"] != 0:
+            return False, (
+                "Gagal mengatur group %s pada %s: %s" % (
+                    group_id,
+                    tun_device,
+                    group_change["error"] or group_change["output"]
+                )
+            )
+
+        permission_change = run_command(["chmod", "0660", tun_device], 3)
+        if permission_change["returncode"] != 0:
+            return False, (
+                "Gagal mengatur permission %s: %s" % (
+                    tun_device,
+                    permission_change["error"] or permission_change["output"]
+                )
+            )
+
+        return True, (
+            "TUN device siap untuk akun zerotier-one (GID %s, mode 0660)." %
+            group_id
+        )
+
+    # If the package has no dedicated service account, zerotier-one remains
+    # root. Restrict the device to root rather than making it world-writable.
+    owner_change = run_command(["chown", "root:root", tun_device], 3)
+    if owner_change["returncode"] != 0:
+        return False, (
+            "Gagal mengatur owner root pada %s: %s" % (
+                tun_device,
+                owner_change["error"] or owner_change["output"]
+            )
+        )
+
+    permission_change = run_command(["chmod", "0600", tun_device], 3)
+    if permission_change["returncode"] != 0:
+        return False, (
+            "Gagal mengatur permission root pada %s: %s" % (
+                tun_device,
+                permission_change["error"] or permission_change["output"]
+            )
+        )
+
+    return True, "TUN device siap untuk ZeroTier yang berjalan sebagai root (mode 0600)."
+
+
 def start_zerotier(network_id):
     if not os.path.isfile(ZEROTIER_ONE) or not os.path.isfile(ZEROTIER_CLI):
         return {
             "ok": False,
             "error": "Binary ZeroTier tidak ditemukan. Rebuild image terlebih dahulu."
+        }
+
+    tun_ready, tun_message = prepare_zerotier_tun_device()
+    if not tun_ready:
+        return {
+            "ok": False,
+            "error": tun_message
         }
 
     os.makedirs("/var/lib/zerotier-one", exist_ok=True)
@@ -566,13 +645,20 @@ def _remove_zerotier_policy_rule():
     return True, "ZeroTier policy-routing exception dihapus."
 
 
-def sync_vpn_network_rules():
+def sync_vpn_network_rules(force_none=False):
     """
     Apply only the subnet-router rules for the VPN daemon that is running.
-    The Web UI switch handler and container startup both call this function.
+
+    force_none=True is used when the Web UI explicitly selects Disabled.
+    It removes all VPN rules even if a daemon is slow to exit or qvs0 is
+    temporarily unavailable.
     """
-    tailscale_running = bool(find_process_ids("tailscaled"))
-    zerotier_running = bool(find_process_ids("zerotier-one"))
+    if force_none:
+        tailscale_running = False
+        zerotier_running = False
+    else:
+        tailscale_running = bool(find_process_ids("tailscaled"))
+        zerotier_running = bool(find_process_ids("zerotier-one"))
 
     if tailscale_running and zerotier_running:
         return {
@@ -584,21 +670,29 @@ def sync_vpn_network_rules():
             )
         }
 
-    # QNAP LAN interface is required by all three rules.
-    lan_ready = False
-    for _ in range(15):
-        check = run_command(["ip", "link", "show", VPN_LAN_INTERFACE], 3)
-        if check["returncode"] == 0:
-            lan_ready = True
-            break
-        time.sleep(1)
+    provider = (
+        "tailscale" if tailscale_running
+        else "zerotier" if zerotier_running
+        else "none"
+    )
 
-    if not lan_ready:
-        return {
-            "ok": False,
-            "provider": "unknown",
-            "error": "Interface QNAP %s belum tersedia." % VPN_LAN_INTERFACE
-        }
+    # qvs0 is needed only when installing an active provider's LAN rule.
+    # Cleanup must still work if the interface is temporarily unavailable.
+    if provider != "none":
+        lan_ready = False
+        for _ in range(15):
+            check = run_command(["ip", "link", "show", VPN_LAN_INTERFACE], 3)
+            if check["returncode"] == 0:
+                lan_ready = True
+                break
+            time.sleep(1)
+
+        if not lan_ready:
+            return {
+                "ok": False,
+                "provider": provider,
+                "error": "Interface QNAP %s belum tersedia." % VPN_LAN_INTERFACE
+            }
 
     tailscale_nat = [
         "-s", TAILSCALE_CLIENT_CIDR,
@@ -622,7 +716,7 @@ def sync_vpn_network_rules():
     messages = []
     errors = []
 
-    # Remove the obsolete NAT rule from the retired ZeroTier network.
+    # Always remove the obsolete NAT rule from the retired ZeroTier network.
     ok, message = _remove_iptables_nat_rule(
         legacy_zerotier_nat, "Legacy ZeroTier subnet NAT"
     )
@@ -630,9 +724,7 @@ def sync_vpn_network_rules():
     if not ok:
         errors.append(message)
 
-    if tailscale_running:
-        provider = "tailscale"
-
+    if provider == "tailscale":
         ok, message = _remove_iptables_nat_rule(
             zerotier_nat, "ZeroTier subnet NAT"
         )
@@ -652,9 +744,7 @@ def sync_vpn_network_rules():
         if not ok:
             errors.append(message)
 
-    elif zerotier_running:
-        provider = "zerotier"
-
+    elif provider == "zerotier":
         ok, message = _remove_iptables_nat_rule(
             tailscale_nat, "Tailscale subnet NAT"
         )
@@ -675,8 +765,8 @@ def sync_vpn_network_rules():
             errors.append(message)
 
     else:
-        provider = "none"
-
+        # Disabled: explicitly remove every VPN rule, including the
+        # special ZeroTier policy-routing exception and legacy NAT rule.
         ok, message = _remove_iptables_nat_rule(
             tailscale_nat, "Tailscale subnet NAT"
         )
@@ -808,7 +898,7 @@ def apply_vpn_provider(provider, network_id):
 
     # Apply/clean subnet-router rules on every switch, based on the daemon
     # that is actually running (not only the saved provider selection).
-    rules = sync_vpn_network_rules()
+    rules = sync_vpn_network_rules(force_none=(provider == "none"))
     result["network_rules_ok"] = bool(rules.get("ok"))
 
     rule_output = rules.get("output", "")
@@ -831,7 +921,13 @@ def initialize_vpn_from_config():
     config = read_vpn_config()
 
     if config["provider"] == "none":
-        print("[VPN] Dinonaktifkan dari konfigurasi tersimpan.")
+        rules = sync_vpn_network_rules(force_none=True)
+        if rules.get("ok"):
+            print("[VPN] Disabled: %s" % rules.get("output", "network rules cleaned"))
+        else:
+            print("[VPN] DISABLED RULE CLEANUP ERROR: %s" % (
+                rules.get("error", "Unknown error")
+            ))
         return
 
     if config["provider"] == "zerotier":
@@ -1832,7 +1928,8 @@ if __name__ == "__main__":
         sys.exit(0)
 
     if "--sync-vpn-rules" in sys.argv:
-        result = sync_vpn_network_rules()
+        saved_provider = read_vpn_config()["provider"]
+        result = sync_vpn_network_rules(force_none=(saved_provider == "none"))
         if result.get("ok"):
             print("[VPN] %s: %s" % (
                 result.get("provider", "unknown"),
