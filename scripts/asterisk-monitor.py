@@ -386,7 +386,8 @@ def start_zerotier(network_id):
     return {
         "ok": True,
         "provider": "zerotier",
-        "message": "Daemon ZeroTier aktif.",
+        "message": "Daemon ZeroTier aktif. " + tun_message,
+        "tun_device": tun_message,
         "info": info["output"],
         "join": (
             (join_result["output"] or join_result["error"])
