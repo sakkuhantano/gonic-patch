@@ -75,7 +75,7 @@ case "$VPN_PROVIDER" in
             tailscaled \
                 --state=/var/lib/tailscale/tailscaled.state \
                 --socket=/var/run/tailscale/tailscaled.sock \
-                --tun= tun >/var/log/app_logs/tailscaled.log 2>&1 &
+                --tun=tun >/var/log/app_logs/tailscaled.log 2>&1 &
 
             TS_READY=0
             for i in $(seq 1 30); do
