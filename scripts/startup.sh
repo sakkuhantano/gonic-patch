@@ -5,6 +5,8 @@ echo "[Startup] Mengosongkan application logs..."
 find /var/log/app_logs \
     -type f \
     -name '*.log' \
+    ! -name 'zerotier-one.log' \
+    ! -name 'tailscaled.log' \
     -exec truncate -s 0 {} \;
 
 echo "[Startup] Log sudah dikosongkan."
