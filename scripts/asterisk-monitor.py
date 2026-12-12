@@ -1276,6 +1276,7 @@ class Handler(BaseHTTPRequestHandler):
 
         if path in (
             "/vpn/status",
+            "/services/vpn/status",
             "/asterisk-api/vpn/status"
         ):
 
@@ -1419,6 +1420,7 @@ class Handler(BaseHTTPRequestHandler):
 
         if path in (
             "/vpn/control",
+            "/services/vpn/control",
             "/asterisk-api/vpn/control"
         ):
 
