@@ -339,7 +339,9 @@ if 'className="browse-this-folder-button"' not in response_source:
                   >
                     <Icon
                       loading={fetchingDirectoryContents}
-                      name={fetchingDirectoryContents ? 'circle notch' : 'search'}
+                      name={
+                        fetchingDirectoryContents ? 'circle notch' : 'search'
+                      }
                     />
                     Search for Additional Files in This Directory
                   </button>
