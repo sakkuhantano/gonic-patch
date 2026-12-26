@@ -294,6 +294,28 @@ RESPONSE_TARGET.write_text(response_source)
 print("[slskd-patch] Added per-result Browse button")
 
 # ============================================================
+# 1H. BROWSE - USE FUNCTIONAL STATE UPDATE
+# ============================================================
+browse_source = BROWSE_TARGET.read_text()
+old_browse_state = """    this.setState({ browseError: undefined, browseState: 'pending', username });
+"""
+new_browse_state = """    this.setState((previousState) => ({
+      ...previousState,
+      browseError: undefined,
+      browseState: 'pending',
+      username,
+    }));
+"""
+if old_browse_state in browse_source:
+    browse_source = browse_source.replace(old_browse_state, new_browse_state, 1)
+    print("[slskd-patch] Fixed Browse state update")
+elif new_browse_state in browse_source:
+    print("[slskd-patch] Browse state update already fixed")
+else:
+    raise RuntimeError("Could not find Browse state update to patch")
+BROWSE_TARGET.write_text(browse_source)
+
+# ============================================================
 # 1H. BROWSE PAGE - USE ROUTER USERNAME WHEN INPUT IS EMPTY
 # ============================================================
 browse_source = BROWSE_TARGET.read_text()
