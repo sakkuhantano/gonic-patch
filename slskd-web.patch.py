@@ -679,6 +679,10 @@ if "this.inputtext.inputRef.current.value || this.state.username" not in final_b
     raise RuntimeError(
         "SAFETY CHECK FAILED: Browse username fallback missing"
     )
+if "this.setState({ username: this.props.location.state.user }, this.browse);" not in final_browse:
+    raise RuntimeError(
+        "SAFETY CHECK FAILED: Browse router state callback missing"
+    )
 final_search = SEARCH_TARGET.read_text()
 final_info = INFO_TARGET.read_text()
 final_application = APPLICATION_TARGET.read_text()
