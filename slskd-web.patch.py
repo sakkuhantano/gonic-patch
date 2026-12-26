@@ -225,7 +225,7 @@ if "import { urlBase } from '../../config';" not in response_source:
         raise RuntimeError("Could not find Search Response transfers import")
     response_source = response_source.replace(
         marker,
-        "import { urlBase } from '../../config';\\n" + marker,
+        "import { urlBase } from '../../config';\n" + marker,
         1,
     )
 
