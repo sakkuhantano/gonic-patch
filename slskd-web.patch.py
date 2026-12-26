@@ -278,15 +278,77 @@ if "handleBrowseDirectory = (username, directory) =>" not in response_source:
     response_source = response_source.replace(marker, browse_directory_handler + marker, 1)
 
 if 'className="browse-this-folder-button"' not in response_source:
-    if "              footer={\n                <button\n                  disabled={fetchingDirectoryContents}\n                  onClick={() =>\n                    this.getFullDirectory(response.username, directory)\n                  }\n                  style={{\n                    backgroundColor: 'transparent',\n                    border: 'none',\n                    cursor: 'pointer',\n                    width: '100%',\n                  }}\n                  type=\"button\"\n                >\n                  <Icon\n                    loading={fetchingDirectoryContents}\n                    name={
-                      fetchingDirectoryContents ? 'circle notch' : 'search'
-                    }\n                  />\n                  Search for Additional Files in This Directory\n                </button>\n              }" not in response_source:
+    old_footer = """              footer={
+                <button
+                  disabled={fetchingDirectoryContents}
+                  onClick={() =>
+                    this.getFullDirectory(response.username, directory)
+                  }
+                  style={{
+                    backgroundColor: 'transparent',
+                    border: 'none',
+                    cursor: 'pointer',
+                    width: '100%',
+                  }}
+                  type="button"
+                >
+                  <Icon
+                    loading={fetchingDirectoryContents}
+                    name={fetchingDirectoryContents ? 'circle notch' : 'search'}
+                  />
+                  Search for Additional Files in This Directory
+                </button>
+              }"""
+    new_footer = """              footer={
+                <div
+                  style={{
+                    alignItems: 'center',
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    gap: '8px',
+                  }}
+                >
+                  <Button
+                    basic
+                    className="browse-this-folder-button"
+                    compact
+                    icon="folder open"
+                    onClick={() =>
+                      this.handleBrowseDirectory(response.username, directory)
+                    }
+                    size="small"
+                    title={`Browse only ${directory}`}
+                  >
+                    Browse This Folder
+                  </Button>
+                  <button
+                    disabled={fetchingDirectoryContents}
+                    onClick={() =>
+                      this.getFullDirectory(response.username, directory)
+                    }
+                    style={{
+                      backgroundColor: 'transparent',
+                      border: 'none',
+                      cursor: 'pointer',
+                      flex: '1 1 auto',
+                      minWidth: '220px',
+                      padding: '8px',
+                      textAlign: 'left',
+                    }}
+                    type="button"
+                  >
+                    <Icon
+                      loading={fetchingDirectoryContents}
+                      name={fetchingDirectoryContents ? 'circle notch' : 'search'}
+                    />
+                    Search for Additional Files in This Directory
+                  </button>
+                </div>
+              }"""
+    if old_footer not in response_source:
         raise RuntimeError("Could not find Search Response directory footer")
-    response_source = response_source.replace(
-        "              footer={\n                <button\n                  disabled={fetchingDirectoryContents}\n                  onClick={() =>\n                    this.getFullDirectory(response.username, directory)\n                  }\n                  style={{\n                    backgroundColor: 'transparent',\n                    border: 'none',\n                    cursor: 'pointer',\n                    width: '100%',\n                  }}\n                  type=\"button\"\n                >\n                  <Icon\n                    loading={fetchingDirectoryContents}\n                    name={fetchingDirectoryContents ? 'circle notch' : 'search'}\n                  />\n                  Search for Additional Files in This Directory\n                </button>\n              }",
-        "              footer={\n                <div\n                  style={{\n                    alignItems: 'center',\n                    display: 'flex',\n                    flexWrap: 'wrap',\n                    gap: '8px',\n                  }}\n                >\n                  <Button\n                    basic\n                    className=\"browse-this-folder-button\"\n                    compact\n                    icon=\"folder open\"\n                    onClick={() =>\n                      this.handleBrowseDirectory(response.username, directory)\n                    }\n                    size=\"small\"\n                    title={`Browse only ${directory}`}\n                  >\n                    Browse This Folder\n                  </Button>\n                  <button\n                    disabled={fetchingDirectoryContents}\n                    onClick={() =>\n                      this.getFullDirectory(response.username, directory)\n                    }\n                    style={{\n                      backgroundColor: 'transparent',\n                      border: 'none',\n                      cursor: 'pointer',\n                      flex: '1 1 auto',\n                      minWidth: '220px',\n                      padding: '8px',\n                      textAlign: 'left',\n                    }}\n                    type=\"button\"\n                  >\n                    <Icon\n                      loading={fetchingDirectoryContents}\n                      name={fetchingDirectoryContents ? 'circle notch' : 'search'}\n                    />\n                    Search for Additional Files in This Directory\n                  </button>\n                </div>\n              }",
-        1,
-    )
+    response_source = response_source.replace(old_footer, new_footer, 1)
+
 
 if 'className="browse-user-button"' not in response_source:
     marker = """            {response.username}
