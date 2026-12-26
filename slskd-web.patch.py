@@ -277,30 +277,12 @@ if "handleBrowseDirectory = (username, directory) =>" not in response_source:
         raise RuntimeError("Could not find Search Response directory handler insertion point")
     response_source = response_source.replace(marker, browse_directory_handler + marker, 1)
 
-browse_directory_handler = """  handleBrowseDirectory = (username, directory) => {
-    if (!username || !directory) {
-      return;
-    }
-
-    this.props.history.push(`${urlBase}/browse`, {
-      user: username,
-      directory,
-    });
-  };
-
-"""
-if "handleBrowseDirectory = (username, directory) =>" not in response_source:
-    marker = "  handleToggleFolded = () => {\n"
-    if marker not in response_source:
-        raise RuntimeError("Could not find Search Response directory handler insertion point")
-    response_source = response_source.replace(marker, browse_directory_handler + marker, 1)
-
 if 'className="browse-this-folder-button"' not in response_source:
     if "              footer={\n                <button\n                  disabled={fetchingDirectoryContents}\n                  onClick={() =>\n                    this.getFullDirectory(response.username, directory)\n                  }\n                  style={{\n                    backgroundColor: 'transparent',\n                    border: 'none',\n                    cursor: 'pointer',\n                    width: '100%',\n                  }}\n                  type=\"button\"\n                >\n                  <Icon\n                    loading={fetchingDirectoryContents}\n                    name={fetchingDirectoryContents ? 'circle notch' : 'search'}\n                  />\n                  Search for Additional Files in This Directory\n                </button>\n              }" not in response_source:
         raise RuntimeError("Could not find Search Response directory footer")
     response_source = response_source.replace(
         "              footer={\n                <button\n                  disabled={fetchingDirectoryContents}\n                  onClick={() =>\n                    this.getFullDirectory(response.username, directory)\n                  }\n                  style={{\n                    backgroundColor: 'transparent',\n                    border: 'none',\n                    cursor: 'pointer',\n                    width: '100%',\n                  }}\n                  type=\"button\"\n                >\n                  <Icon\n                    loading={fetchingDirectoryContents}\n                    name={fetchingDirectoryContents ? 'circle notch' : 'search'}\n                  />\n                  Search for Additional Files in This Directory\n                </button>\n              }",
-        "              footer={\n                <div\n                  style={{\n                    alignItems: 'center',\n                    display: 'flex',\n                    flexWrap: 'wrap',\n                    gap: '8px',\n                  }}\n                >\n                  <Button\n                    basic\n                    compact\n                    icon=\"folder open\"\n                    onClick={() =>\n                      this.handleBrowseDirectory(response.username, directory)\n                    }\n                    size=\"small\"\n                    title={`Browse only ${directory}`}\n                  >\n                    Browse This Folder\n                  </Button>\n                  <button\n                    disabled={fetchingDirectoryContents}\n                    onClick={() =>\n                      this.getFullDirectory(response.username, directory)\n                    }\n                    style={{\n                      backgroundColor: 'transparent',\n                      border: 'none',\n                      cursor: 'pointer',\n                      flex: '1 1 auto',\n                      minWidth: '220px',\n                      padding: '8px',\n                      textAlign: 'left',\n                    }}\n                    type=\"button\"\n                  >\n                    <Icon\n                      loading={fetchingDirectoryContents}\n                      name={fetchingDirectoryContents ? 'circle notch' : 'search'}\n                    />\n                    Search for Additional Files in This Directory\n                  </button>\n                </div>\n              }",
+        "              footer={\n                <div\n                  style={{\n                    alignItems: 'center',\n                    display: 'flex',\n                    flexWrap: 'wrap',\n                    gap: '8px',\n                  }}\n                >\n                  <Button\n                    basic\n                    className=\"browse-this-folder-button\"\n                    compact\n                    icon=\"folder open\"\n                    onClick={() =>\n                      this.handleBrowseDirectory(response.username, directory)\n                    }\n                    size=\"small\"\n                    title={`Browse only ${directory}`}\n                  >\n                    Browse This Folder\n                  </Button>\n                  <button\n                    disabled={fetchingDirectoryContents}\n                    onClick={() =>\n                      this.getFullDirectory(response.username, directory)\n                    }\n                    style={{\n                      backgroundColor: 'transparent',\n                      border: 'none',\n                      cursor: 'pointer',\n                      flex: '1 1 auto',\n                      minWidth: '220px',\n                      padding: '8px',\n                      textAlign: 'left',\n                    }}\n                    type=\"button\"\n                  >\n                    <Icon\n                      loading={fetchingDirectoryContents}\n                      name={fetchingDirectoryContents ? 'circle notch' : 'search'}\n                    />\n                    Search for Additional Files in This Directory\n                  </button>\n                </div>\n              }",
         1,
     )
 
@@ -381,6 +363,24 @@ BROWSE_TARGET.write_text(browse_source)
 # 1I. BROWSE PAGE - SUPPORT OPENING A SINGLE SEARCH RESULT FOLDER
 # ============================================================
 browse_source = BROWSE_TARGET.read_text()
+
+old_clear = """  clear = () => {
+    this.setState(initialState, () => {
+"""
+new_clear = """  clear = () => {
+    if (this.props.location.state?.directory) {
+      this.props.history.replace(this.props.location.pathname, {});
+    }
+
+    this.setState(initialState, () => {
+"""
+if old_clear in browse_source:
+    browse_source = browse_source.replace(old_clear, new_clear, 1)
+    print("[slskd-patch] Clear exits folder-only Browse mode")
+elif new_clear in browse_source:
+    print("[slskd-patch] Clear folder-only Browse mode already handled")
+else:
+    raise RuntimeError("Could not find Browse clear handler")
 
 old_directory_request = """      const response = await users.browse({ username });
       let { directories } = response;
