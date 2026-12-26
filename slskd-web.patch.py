@@ -5,6 +5,9 @@ from pathlib import Path
 SEARCH_TARGET = Path(
     "/src/src/web/src/components/Search/Detail/SearchDetail.jsx"
 )
+RESPONSE_TARGET = Path(
+    "/src/src/web/src/components/Search/Response.jsx"
+)
 INFO_TARGET = Path(
     "/src/src/web/src/components/System/Info/index.jsx"
 )
@@ -210,6 +213,78 @@ if 'className="search-options-format"' not in search_source:
 else:
     print("[slskd-patch] Format dropdown already present")
 SEARCH_TARGET.write_text(search_source)
+
+# ============================================================
+# 1G. SEARCH RESULT - ADD BROWSE BUTTON FOR EACH USER
+# ============================================================
+response_source = RESPONSE_TARGET.read_text()
+
+if "import { urlBase } from '../../config';" not in response_source:
+    marker = "import * as transfers from '../../lib/transfers';\n"
+    if marker not in response_source:
+        raise RuntimeError("Could not find Search Response transfers import")
+    response_source = response_source.replace(
+        marker,
+        marker + "import { urlBase } from '../../config';\n",
+        1,
+    )
+
+if "import { withRouter } from 'react-router-dom';" not in response_source:
+    marker = "import React, { Component } from 'react';\n"
+    if marker not in response_source:
+        raise RuntimeError("Could not find Search Response React import")
+    response_source = response_source.replace(
+        marker,
+        marker + "import { withRouter } from 'react-router-dom';\n",
+        1,
+    )
+
+browse_handler = """  browseUser = () => {
+    this.props.history.push(`${urlBase}/browse`, {
+      user: this.props.response.username,
+    });
+  };
+
+"""
+if "browseUser = () =>" not in response_source:
+    marker = "  handleToggleFolded = () => {\n"
+    if marker not in response_source:
+        raise RuntimeError("Could not find Search Response handler insertion point")
+    response_source = response_source.replace(marker, browse_handler + marker, 1)
+
+if 'className="browse-user-button"' not in response_source:
+    marker = """            {response.username}
+            <Icon
+              className="close-button"
+"""
+    replacement = """            {response.username}
+            <Button
+              basic
+              className="browse-user-button"
+              compact
+              icon="folder open"
+              onClick={this.browseUser}
+              size="mini"
+              title={`Browse shares from ${response.username}`}
+            />
+            <Icon
+              className="close-button"
+"""
+    if marker not in response_source:
+        raise RuntimeError("Could not find Search Response username header")
+    response_source = response_source.replace(marker, replacement, 1)
+
+if "export default withRouter(Response);" not in response_source:
+    if "export default Response;" not in response_source:
+        raise RuntimeError("Could not find Search Response export")
+    response_source = response_source.replace(
+        "export default Response;",
+        "export default withRouter(Response);",
+        1,
+    )
+
+RESPONSE_TARGET.write_text(response_source)
+print("[slskd-patch] Added per-result Browse button")
 # ============================================================
 # 2. SYSTEM INFO - REMOVE SHUTDOWN / RESTART UI
 # ============================================================
@@ -560,6 +635,20 @@ DOWNLOAD_SERVICE_TARGET.write_text(download_source)
 # ============================================================
 # 4. FINAL SAFETY CHECKS
 # ============================================================
+final_response = RESPONSE_TARGET.read_text()
+# ------------------------------------------------------------
+# Verify per-result Browse button
+# ------------------------------------------------------------
+for marker in [
+    "browseUser = () =>",
+    "this.props.history.push",
+    'className="browse-user-button"',
+    "export default withRouter(Response);",
+]:
+    if marker not in final_response:
+        raise RuntimeError(
+            "SAFETY CHECK FAILED: missing Browse button marker: " + marker
+        )
 final_search = SEARCH_TARGET.read_text()
 final_info = INFO_TARGET.read_text()
 final_application = APPLICATION_TARGET.read_text()
