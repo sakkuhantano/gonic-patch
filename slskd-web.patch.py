@@ -220,22 +220,22 @@ SEARCH_TARGET.write_text(search_source)
 response_source = RESPONSE_TARGET.read_text()
 
 if "import { urlBase } from '../../config';" not in response_source:
-    marker = "import * as transfers from '../../lib/transfers';\\n"
+    marker = "import * as transfers from '../../lib/transfers';\n"
     if marker not in response_source:
         raise RuntimeError("Could not find Search Response transfers import")
     response_source = response_source.replace(
         marker,
-        marker + "import { urlBase } from '../../config';\\n",
+        marker + "import { urlBase } from '../../config';\n",
         1,
     )
 
 if "import { withRouter } from 'react-router-dom';" not in response_source:
-    marker = "import React, { Component } from 'react';\\n"
+    marker = "import React, { Component } from 'react';\n"
     if marker not in response_source:
         raise RuntimeError("Could not find Search Response React import")
     response_source = response_source.replace(
         marker,
-        marker + "import { withRouter } from 'react-router-dom';\\n",
+        marker + "import { withRouter } from 'react-router-dom';\n",
         1,
     )
 
@@ -247,7 +247,7 @@ browse_handler = """  browseUser = () => {
 
 """
 if "browseUser = () =>" not in response_source:
-    marker = "  handleToggleFolded = () => {\\n"
+    marker = "  handleToggleFolded = () => {\n"
     if marker not in response_source:
         raise RuntimeError("Could not find Search Response handler insertion point")
     response_source = response_source.replace(marker, browse_handler + marker, 1)
