@@ -20,6 +20,12 @@ APPLICATION_TARGET = Path(
 DOWNLOAD_SERVICE_TARGET = Path(
     "/src/src/slskd/Transfers/Downloads/DownloadService.cs"
 )
+TRANSFERS_TARGET = Path(
+    "/src/src/web/src/components/Transfers/Transfers.jsx"
+)
+TRANSFER_LIST_TARGET = Path(
+    "/src/src/web/src/components/Transfers/TransferList.jsx"
+)
 # ============================================================
 # 1. SEARCH DETAIL - FORMAT FILTER
 # ============================================================
@@ -517,6 +523,104 @@ else:
 BROWSE_TARGET.write_text(browse_source)
 
 # ============================================================
+# 1J. DOWNLOADS - SHOW LIVE PER-FILE DOWNLOAD SPEED
+# ============================================================
+transfers_source = TRANSFERS_TARGET.read_text()
+
+if 'const previousTransferSamples = useRef(new Map());' not in transfers_source:
+    old = "import React, { useEffect, useMemo, useState } from 'react';"
+    new = "import React, { useEffect, useMemo, useRef, useState } from 'react';"
+    if old not in transfers_source:
+        raise RuntimeError("Could not find Transfers React hooks import")
+    transfers_source = transfers_source.replace(old, new, 1)
+    marker = "  const [transfers, setTransfers] = useState([]);\n"
+    addition = marker + "  const previousTransferSamples = useRef(new Map());\n"
+    if marker not in transfers_source:
+        raise RuntimeError("Could not find Transfers state insertion point")
+    transfers_source = transfers_source.replace(marker, addition, 1)
+
+old = """      const response = await transfersLibrary.getAll({ direction });
+      setTransfers(response);
+"""
+new = """      const response = await transfersLibrary.getAll({ direction });
+      const now = Date.now();
+      const nextSamples = new Map();
+      const transfersWithSpeed = response.map((user) => ({
+        ...user,
+        directories: (user.directories || []).map((directory) => ({
+          ...directory,
+          files: (directory.files || []).map((file) => {
+            const previous = previousTransferSamples.current.get(file.id);
+            const elapsedSeconds = previous
+              ? (now - previous.timestamp) / 1000
+              : 0;
+            const currentSpeed =
+              direction === 'download' &&
+              file.state === 'InProgress' &&
+              previous &&
+              elapsedSeconds > 0
+                ? Math.max(
+                    0,
+                    (file.bytesTransferred - previous.bytesTransferred) /
+                      elapsedSeconds,
+                  )
+                : 0;
+
+            nextSamples.set(file.id, {
+              bytesTransferred: file.bytesTransferred,
+              timestamp: now,
+            });
+
+            return { ...file, currentSpeed };
+          }),
+        })),
+      }));
+      previousTransferSamples.current = nextSamples;
+      setTransfers(transfersWithSpeed);
+"""
+if (transfers_source.includes(old)) {
+  transfers_source = transfers_source.replace(old, new, 1);
+  print("[slskd-patch] Added live per-file download speed sampling");
+} else if (transfers_source.includes("const transfersWithSpeed = response.map((user) => ({")) {
+  print("[slskd-patch] Live download speed sampling already present");
+} else {
+  throw new Error("Could not find Transfers API response handling");
+}
+TRANSFERS_TARGET.write_text(transfers_source);
+
+transfer_list_source = TRANSFER_LIST_TARGET.read_text()
+if 'className="transferlist-speed"' not in transfer_list_source:
+    header_marker = """                    <Table.HeaderCell className="transferlist-progress">
+                      Progress
+                    </Table.HeaderCell>
+"""
+    if header_marker not in transfer_list_source:
+        raise RuntimeError("Could not find TransferList progress header")
+    transfer_list_source = transfer_list_source.replace(
+        header_marker,
+        header_marker + """                    <Table.HeaderCell className="transferlist-speed">
+                      Speed
+                    </Table.HeaderCell>
+""",
+        1,
+    )
+    size_marker = """                        <Table.Cell className="transferlist-size">
+"""
+    speed_cell = """                        <Table.Cell className="transferlist-speed">
+                          {f.direction === 'Download' && f.state === 'InProgress'
+                            ? <>{(f.currentSpeed / 1024).toFixed(1)} KB/s</>
+                            : '—'}
+                        </Table.Cell>
+"""
+    if size_marker not in transfer_list_source:
+        raise RuntimeError("Could not find TransferList size cell")
+    transfer_list_source = transfer_list_source.replace(size_marker, speed_cell + size_marker, 1)
+    print("[slskd-patch] Added Download Speed column")
+else:
+    print("[slskd-patch] Download Speed column already present")
+TRANSFER_LIST_TARGET.write_text(transfer_list_source)
+
+# ============================================================
 # 2. SYSTEM INFO - REMOVE SHUTDOWN / RESTART UI
 # ============================================================
 info_source = INFO_TARGET.read_text()
@@ -909,6 +1013,8 @@ final_search = SEARCH_TARGET.read_text()
 final_info = INFO_TARGET.read_text()
 final_application = APPLICATION_TARGET.read_text()
 final_download = DOWNLOAD_SERVICE_TARGET.read_text()
+final_transfers = TRANSFERS_TARGET.read_text()
+final_transfer_list = TRANSFER_LIST_TARGET.read_text()
 # ------------------------------------------------------------
 # Search format filter
 # ------------------------------------------------------------
@@ -1016,6 +1122,15 @@ if "CleanupEmptyIncompleteDirectories(" not in final_download:
         "SAFETY CHECK FAILED: recursive cleanup call missing"
     )
 
+if "const transfersWithSpeed = response.map((user) => ({" not in final_transfers:
+    raise RuntimeError(
+        "SAFETY CHECK FAILED: live download speed sampling missing"
+    )
+if 'className="transferlist-speed"' not in final_transfer_list or "f.currentSpeed / 1024" not in final_transfer_list:
+    raise RuntimeError(
+        "SAFETY CHECK FAILED: Download Speed column missing"
+    )
+
 if "Never delete the configured incomplete root itself." not in final_download:
     raise RuntimeError(
         "SAFETY CHECK FAILED: incomplete root protection missing"
@@ -1039,4 +1154,5 @@ print("[slskd-patch] - Restart button: removed")
 print("[slskd-patch] - Frontend lifecycle APIs: removed")
 print("[slskd-patch] - App/System lifecycle state: untouched")
 print("[slskd-patch] - Recursive incomplete cleanup: enabled")
+print("[slskd-patch] - Live per-file download speed: enabled")
 print("[slskd-patch] =========================================")
