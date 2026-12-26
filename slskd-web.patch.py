@@ -239,9 +239,13 @@ if "import { withRouter } from 'react-router-dom';" not in response_source:
         1,
     )
 
-browse_handler = """  handleBrowseUser = () => {
+browse_handler = """  handleBrowseUser = (username) => {
+    if (!username) {
+      return;
+    }
+
     this.props.history.push(`${urlBase}/browse`, {
-      user: this.props.response.username,
+      user: username,
     });
   };
 
@@ -263,7 +267,7 @@ if 'className="browse-user-button"' not in response_source:
               className="browse-user-button"
               compact
               icon="folder open"
-              onClick={this.handleBrowseUser}
+              onClick={() => this.handleBrowseUser(response.username)}
               size="mini"
               title={`Browse shares from ${response.username}`}
             />
