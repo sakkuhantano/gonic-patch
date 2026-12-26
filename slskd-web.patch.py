@@ -239,14 +239,14 @@ if "import { withRouter } from 'react-router-dom';" not in response_source:
         1,
     )
 
-browse_handler = """  browseUser = () => {
+browse_handler = """  handleBrowseUser = () => {
     this.props.history.push(`${urlBase}/browse`, {
       user: this.props.response.username,
     });
   };
 
 """
-if "browseUser = () =>" not in response_source:
+if "handleBrowseUser = () =>" not in response_source:
     marker = "  handleToggleFolded = () => {\n"
     if marker not in response_source:
         raise RuntimeError("Could not find Search Response handler insertion point")
@@ -263,7 +263,7 @@ if 'className="browse-user-button"' not in response_source:
               className="browse-user-button"
               compact
               icon="folder open"
-              onClick={this.browseUser}
+              onClick={this.handleBrowseUser}
               size="mini"
               title={`Browse shares from ${response.username}`}
             />
@@ -640,7 +640,7 @@ final_response = RESPONSE_TARGET.read_text()
 # Verify per-result Browse button
 # ------------------------------------------------------------
 for marker in [
-    "browseUser = () =>",
+    "handleBrowseUser = () =>",
     "this.props.history.push",
     'className="browse-user-button"',
     "export default withRouter(Response);",
