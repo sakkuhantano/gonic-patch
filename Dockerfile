@@ -39,6 +39,8 @@ RUN npx eslint --fix \
     src/components/Search/Detail/SearchDetail.jsx \
     src/components/Search/Response.jsx \
     src/components/Browse/Browse.jsx \
+    src/components/Transfers/Transfers.jsx \
+    src/components/Transfers/TransferList.jsx \
     src/components/System/Info/index.jsx \
     src/lib/application.js
 
