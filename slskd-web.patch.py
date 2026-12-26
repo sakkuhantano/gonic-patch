@@ -259,6 +259,51 @@ if "handleBrowseUser = (username) =>" not in response_source:
         raise RuntimeError("Could not find Search Response handler insertion point")
     response_source = response_source.replace(marker, browse_handler + marker, 1)
 
+browse_directory_handler = """  handleBrowseDirectory = (username, directory) => {
+    if (!username || !directory) {
+      return;
+    }
+
+    this.props.history.push(`${urlBase}/browse`, {
+      user: username,
+      directory,
+    });
+  };
+
+"""
+if "handleBrowseDirectory = (username, directory) =>" not in response_source:
+    marker = "  handleToggleFolded = () => {\n"
+    if marker not in response_source:
+        raise RuntimeError("Could not find Search Response directory handler insertion point")
+    response_source = response_source.replace(marker, browse_directory_handler + marker, 1)
+
+browse_directory_handler = """  handleBrowseDirectory = (username, directory) => {
+    if (!username || !directory) {
+      return;
+    }
+
+    this.props.history.push(`${urlBase}/browse`, {
+      user: username,
+      directory,
+    });
+  };
+
+"""
+if "handleBrowseDirectory = (username, directory) =>" not in response_source:
+    marker = "  handleToggleFolded = () => {\n"
+    if marker not in response_source:
+        raise RuntimeError("Could not find Search Response directory handler insertion point")
+    response_source = response_source.replace(marker, browse_directory_handler + marker, 1)
+
+if 'className="browse-this-folder-button"' not in response_source:
+    if "              footer={\n                <button\n                  disabled={fetchingDirectoryContents}\n                  onClick={() =>\n                    this.getFullDirectory(response.username, directory)\n                  }\n                  style={{\n                    backgroundColor: 'transparent',\n                    border: 'none',\n                    cursor: 'pointer',\n                    width: '100%',\n                  }}\n                  type=\"button\"\n                >\n                  <Icon\n                    loading={fetchingDirectoryContents}\n                    name={fetchingDirectoryContents ? 'circle notch' : 'search'}\n                  />\n                  Search for Additional Files in This Directory\n                </button>\n              }" not in response_source:
+        raise RuntimeError("Could not find Search Response directory footer")
+    response_source = response_source.replace(
+        "              footer={\n                <button\n                  disabled={fetchingDirectoryContents}\n                  onClick={() =>\n                    this.getFullDirectory(response.username, directory)\n                  }\n                  style={{\n                    backgroundColor: 'transparent',\n                    border: 'none',\n                    cursor: 'pointer',\n                    width: '100%',\n                  }}\n                  type=\"button\"\n                >\n                  <Icon\n                    loading={fetchingDirectoryContents}\n                    name={fetchingDirectoryContents ? 'circle notch' : 'search'}\n                  />\n                  Search for Additional Files in This Directory\n                </button>\n              }",
+        "              footer={\n                <div\n                  style={{\n                    alignItems: 'center',\n                    display: 'flex',\n                    flexWrap: 'wrap',\n                    gap: '8px',\n                  }}\n                >\n                  <Button\n                    basic\n                    compact\n                    icon=\"folder open\"\n                    onClick={() =>\n                      this.handleBrowseDirectory(response.username, directory)\n                    }\n                    size=\"small\"\n                    title={`Browse only ${directory}`}\n                  >\n                    Browse This Folder\n                  </Button>\n                  <button\n                    disabled={fetchingDirectoryContents}\n                    onClick={() =>\n                      this.getFullDirectory(response.username, directory)\n                    }\n                    style={{\n                      backgroundColor: 'transparent',\n                      border: 'none',\n                      cursor: 'pointer',\n                      flex: '1 1 auto',\n                      minWidth: '220px',\n                      padding: '8px',\n                      textAlign: 'left',\n                    }}\n                    type=\"button\"\n                  >\n                    <Icon\n                      loading={fetchingDirectoryContents}\n                      name={fetchingDirectoryContents ? 'circle notch' : 'search'}\n                    />\n                    Search for Additional Files in This Directory\n                  </button>\n                </div>\n              }",
+        1,
+    )
+
 if 'className="browse-user-button"' not in response_source:
     marker = """            {response.username}
             <Icon
@@ -332,6 +377,79 @@ elif new in browse_source:
 else:
     raise RuntimeError("Could not find Browse username input read")
 BROWSE_TARGET.write_text(browse_source)
+# ============================================================
+# 1I. BROWSE PAGE - SUPPORT OPENING A SINGLE SEARCH RESULT FOLDER
+# ============================================================
+browse_source = BROWSE_TARGET.read_text()
+
+old_directory_request = """      const response = await users.browse({ username });
+      let { directories } = response;
+      const { lockedDirectories } = response;
+"""
+new_directory_request = """      const requestedDirectory = this.props.location.state?.directory;
+      const response = requestedDirectory
+        ? await users.getDirectoryContents({
+            directory: requestedDirectory,
+            username,
+          })
+        : await users.browse({ username });
+      let directories = requestedDirectory
+        ? response?.[0]
+          ? [response[0]]
+          : []
+        : response.directories;
+      const lockedDirectories = requestedDirectory
+        ? []
+        : response.lockedDirectories;
+      if (requestedDirectory && directories.length === 0) {
+        throw new Error(`Directory '${requestedDirectory}' was not returned`);
+      }
+"""
+if old_directory_request in browse_source:
+    browse_source = browse_source.replace(old_directory_request, new_directory_request, 1)
+    print("[slskd-patch] Added folder-only Browse request")
+elif new_directory_request in browse_source:
+    print("[slskd-patch] Folder-only Browse request already present")
+else:
+    raise RuntimeError("Could not find Browse API request block")
+
+old_save_callback = """      this.setState({ browseError: undefined, browseState: 'complete' }, () => {
+        this.saveState();
+        setTimeout(() => this.saveTree(), 0);
+      });
+"""
+new_save_callback = """      this.setState({ browseError: undefined, browseState: 'complete' }, () => {
+        this.inputtext.inputRef.current.value = username;
+        if (!requestedDirectory) {
+          this.saveState();
+          setTimeout(() => this.saveTree(), 0);
+        }
+      });
+"""
+if old_save_callback in browse_source:
+    browse_source = browse_source.replace(old_save_callback, new_save_callback, 1)
+    print("[slskd-patch] Preserved full-user Browse cache when opening one folder")
+elif new_save_callback in browse_source:
+    print("[slskd-patch] Folder Browse cache handling already present")
+else:
+    raise RuntimeError("Could not find Browse save callback")
+
+old_status = """    const { browseState, username } = this.state;
+    if (browseState !== 'pending') {
+"""
+new_status = """    const { browseState, username } = this.state;
+    if (this.props.location.state?.directory || browseState !== 'pending') {
+"""
+if old_status in browse_source:
+    browse_source = browse_source.replace(old_status, new_status, 1)
+    print("[slskd-patch] Disabled whole-user progress polling for folder Browse")
+elif new_status in browse_source:
+    print("[slskd-patch] Folder Browse progress handling already present")
+else:
+    raise RuntimeError("Could not find Browse status polling guard")
+
+BROWSE_TARGET.write_text(browse_source)
+
 # ============================================================
 # 2. SYSTEM INFO - REMOVE SHUTDOWN / RESTART UI
 # ============================================================
@@ -700,6 +818,22 @@ for marker in [
 if "this.inputtext.inputRef.current.value || this.state.username" not in final_browse:
     raise RuntimeError(
         "SAFETY CHECK FAILED: Browse username fallback missing"
+    )
+if "users.getDirectoryContents({" not in final_browse:
+    raise RuntimeError(
+        "SAFETY CHECK FAILED: folder-only Browse API call missing"
+    )
+if "this.props.location.state?.directory || browseState !== 'pending'" not in final_browse:
+    raise RuntimeError(
+        "SAFETY CHECK FAILED: folder Browse status polling guard missing"
+    )
+if "handleBrowseDirectory = (username, directory) =>" not in final_response:
+    raise RuntimeError(
+        "SAFETY CHECK FAILED: folder Browse handler missing"
+    )
+if "Browse This Folder" not in final_response:
+    raise RuntimeError(
+        "SAFETY CHECK FAILED: folder Browse button missing"
     )
 if "this.setState({ username: this.props.location.state.user }, this.browse);" not in final_browse:
     raise RuntimeError(
