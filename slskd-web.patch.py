@@ -8,6 +8,9 @@ SEARCH_TARGET = Path(
 RESPONSE_TARGET = Path(
     "/src/src/web/src/components/Search/Response.jsx"
 )
+BROWSE_TARGET = Path(
+    "/src/src/web/src/components/Browse/Browse.jsx"
+)
 INFO_TARGET = Path(
     "/src/src/web/src/components/System/Info/index.jsx"
 )
@@ -289,6 +292,24 @@ if "export default withRouter(Response);" not in response_source:
 
 RESPONSE_TARGET.write_text(response_source)
 print("[slskd-patch] Added per-result Browse button")
+
+# ============================================================
+# 1H. BROWSE PAGE - USE ROUTER USERNAME WHEN INPUT IS EMPTY
+# ============================================================
+browse_source = BROWSE_TARGET.read_text()
+old = """    const username = this.inputtext.inputRef.current.value;
+"""
+new = """    const username =
+      this.inputtext.inputRef.current.value || this.state.username;
+"""
+if old in browse_source:
+    browse_source = browse_source.replace(old, new, 1)
+    print("[slskd-patch] Fixed Browse username from router state")
+elif new in browse_source:
+    print("[slskd-patch] Browse username fallback already present")
+else:
+    raise RuntimeError("Could not find Browse username input read")
+BROWSE_TARGET.write_text(browse_source)
 # ============================================================
 # 2. SYSTEM INFO - REMOVE SHUTDOWN / RESTART UI
 # ============================================================
@@ -640,6 +661,7 @@ DOWNLOAD_SERVICE_TARGET.write_text(download_source)
 # 4. FINAL SAFETY CHECKS
 # ============================================================
 final_response = RESPONSE_TARGET.read_text()
+final_browse = BROWSE_TARGET.read_text()
 # ------------------------------------------------------------
 # Verify per-result Browse button
 # ------------------------------------------------------------
@@ -653,6 +675,10 @@ for marker in [
         raise RuntimeError(
             "SAFETY CHECK FAILED: missing Browse button marker: " + marker
         )
+if "this.inputtext.inputRef.current.value || this.state.username" not in final_browse:
+    raise RuntimeError(
+        "SAFETY CHECK FAILED: Browse username fallback missing"
+    )
 final_search = SEARCH_TARGET.read_text()
 final_info = INFO_TARGET.read_text()
 final_application = APPLICATION_TARGET.read_text()
