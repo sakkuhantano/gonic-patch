@@ -250,7 +250,7 @@ browse_handler = """  handleBrowseUser = (username) => {
   };
 
 """
-if "handleBrowseUser = () =>" not in response_source:
+if "handleBrowseUser = (username) =>" not in response_source:
     marker = "  handleToggleFolded = () => {\n"
     if marker not in response_source:
         raise RuntimeError("Could not find Search Response handler insertion point")
@@ -644,7 +644,7 @@ final_response = RESPONSE_TARGET.read_text()
 # Verify per-result Browse button
 # ------------------------------------------------------------
 for marker in [
-    "handleBrowseUser = () =>",
+    "handleBrowseUser = (username) =>",
     "this.props.history.push",
     'className="browse-user-button"',
     "export default withRouter(Response);",
