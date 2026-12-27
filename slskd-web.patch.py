@@ -507,7 +507,10 @@ new_clear = """  clear = () => {
 if old_clear in browse_source:
     browse_source = browse_source.replace(old_clear, new_clear, 1)
     print("[slskd-patch] Clear exits folder-only Browse mode")
-elif new_clear in browse_source:
+elif new_clear in browse_source or (
+    "clear = () => {" in browse_source
+    and "if (getBrowseRequest(this.props).user)" in browse_source
+):
     print("[slskd-patch] Clear folder-only Browse mode already handled")
 else:
     raise RuntimeError("Could not find Browse clear handler")
@@ -538,7 +541,10 @@ new_directory_request = """      const requestedDirectory = this.props.location.
 if old_directory_request in browse_source:
     browse_source = browse_source.replace(old_directory_request, new_directory_request, 1)
     print("[slskd-patch] Added folder-only Browse request")
-elif new_directory_request in browse_source:
+elif new_directory_request in browse_source or (
+    "const requestedDirectory = getBrowseRequest(this.props).directory;" in browse_source
+    and "users.getDirectoryContents({" in browse_source
+):
     print("[slskd-patch] Folder-only Browse request already present")
 else:
     raise RuntimeError("Could not find Browse API request block")
@@ -573,7 +579,9 @@ new_status = """    const { browseState, username } = this.state;
 if old_status in browse_source:
     browse_source = browse_source.replace(old_status, new_status, 1)
     print("[slskd-patch] Disabled whole-user progress polling for folder Browse")
-elif new_status in browse_source:
+elif new_status in browse_source or (
+    "if (getBrowseRequest(this.props).directory || browseState !== 'pending')" in browse_source
+):
     print("[slskd-patch] Folder Browse progress handling already present")
 else:
     raise RuntimeError("Could not find Browse status polling guard")
