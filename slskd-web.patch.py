@@ -636,14 +636,13 @@ new = """      const response = await transfersLibrary.getAll({ direction });
       previousTransferSamples.current = nextSamples;
       setTransfers(transfersWithSpeed);
 """
-if (transfers_source.includes(old)) {
-  transfers_source = transfers_source.replace(old, new, 1);
-  print("[slskd-patch] Added live per-file download speed sampling");
-} else if (transfers_source.includes("const transfersWithSpeed = response.map((user) => ({")) {
-  print("[slskd-patch] Live download speed sampling already present");
-} else {
-  throw new Error("Could not find Transfers API response handling");
-}
+if old in transfers_source:
+    transfers_source = transfers_source.replace(old, new, 1)
+    print("[slskd-patch] Added live per-file download speed sampling")
+elif "const transfersWithSpeed = response.map((user) => ({" in transfers_source:
+    print("[slskd-patch] Live download speed sampling already present")
+else:
+    raise RuntimeError("Could not find Transfers API response handling")
 TRANSFERS_TARGET.write_text(transfers_source);
 
 transfer_list_source = TRANSFER_LIST_TARGET.read_text()
@@ -1119,7 +1118,7 @@ if "const getBrowseRequest = (props) => {" not in final_browse_request:
 
 for marker in [
     "handleBrowseUser = (username) =>",
-    "this.props.history.push",
+    "window.open(browseUrl, '_blank', 'noopener,noreferrer');",
     'className="browse-user-button"',
     "export default withRouter(Response);",
 ]:
@@ -1135,7 +1134,7 @@ if "users.getDirectoryContents({" not in final_browse:
     raise RuntimeError(
         "SAFETY CHECK FAILED: folder-only Browse API call missing"
     )
-if "this.props.location.state?.directory || browseState !== 'pending'" not in final_browse:
+if "getBrowseRequest(this.props).directory || browseState !== 'pending'" not in final_browse:
     raise RuntimeError(
         "SAFETY CHECK FAILED: folder Browse status polling guard missing"
     )
@@ -1147,7 +1146,7 @@ if "Browse This Folder" not in final_response:
     raise RuntimeError(
         "SAFETY CHECK FAILED: folder Browse button missing"
     )
-if "this.setState({ username: this.props.location.state.user }, this.browse);" not in final_browse:
+if "const { user } = getBrowseRequest(this.props);" not in final_browse:
     raise RuntimeError(
         "SAFETY CHECK FAILED: Browse router state callback missing"
     )
