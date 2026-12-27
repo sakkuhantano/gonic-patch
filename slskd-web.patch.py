@@ -391,6 +391,64 @@ if "export default withRouter(Response);" not in response_source:
 
 RESPONSE_TARGET.write_text(response_source)
 print("[slskd-patch] Added per-result Browse button")
+# ============================================================
+# 1K. OPEN BROWSE IN A SEPARATE APP TAB, KEEP SEARCH RESULTS
+# ============================================================
+response_source = RESPONSE_TARGET.read_text()
+
+old_user_handler = """  handleBrowseUser = (username) => {
+    if (!username) {
+      return;
+    }
+
+    this.props.history.push(`${urlBase}/browse`, {
+      user: username,
+    });
+  };
+"""
+new_user_handler = """  handleBrowseUser = (username) => {
+    if (!username) {
+      return;
+    }
+
+    const browseUrl = urlBase + '/browse?user=' + encodeURIComponent(username);
+    window.open(browseUrl, '_blank', 'noopener,noreferrer');
+  };
+"""
+if old_user_handler in response_source:
+    response_source = response_source.replace(old_user_handler, new_user_handler, 1)
+elif "window.open(browseUrl, '_blank', 'noopener,noreferrer');" not in response_source:
+    raise RuntimeError("Could not safely update user Browse navigation")
+
+old_directory_handler = """  handleBrowseDirectory = (username, directory) => {
+    if (!username || !directory) {
+      return;
+    }
+
+    this.props.history.push(`${urlBase}/browse`, {
+      user: username,
+      directory,
+    });
+  };
+"""
+new_directory_handler = """  handleBrowseDirectory = (username, directory) => {
+    if (!username || !directory) {
+      return;
+    }
+
+    const browseUrl =
+      urlBase + '/browse?user=' + encodeURIComponent(username) +
+      '&directory=' + encodeURIComponent(directory);
+    window.open(browseUrl, '_blank', 'noopener,noreferrer');
+  };
+"""
+if old_directory_handler in response_source:
+    response_source = response_source.replace(old_directory_handler, new_directory_handler, 1)
+elif "directory=' + encodeURIComponent(directory)" not in response_source:
+    raise RuntimeError("Could not safely update folder Browse navigation")
+
+RESPONSE_TARGET.write_text(response_source)
+
 
 # ============================================================
 # 1H. BROWSE - USE FUNCTIONAL STATE UPDATE
@@ -619,6 +677,82 @@ if 'className="transferlist-speed"' not in transfer_list_source:
 else:
     print("[slskd-patch] Download Speed column already present")
 TRANSFER_LIST_TARGET.write_text(transfer_list_source)
+
+# ============================================================
+# 1L. BROWSE - READ USER AND DIRECTORY FROM QUERY STRING
+# ============================================================
+browse_source = BROWSE_TARGET.read_text()
+
+browse_request_helper = """const getBrowseRequest = (props) => {
+  const query = new URLSearchParams(props.location.search);
+  return {
+    directory: props.location.state?.directory || query.get('directory'),
+    user: props.location.state?.user || query.get('user'),
+  };
+};
+
+"""
+if "const getBrowseRequest = (props) => {" not in browse_source:
+    marker = "const openBrowseDb = () =>\n"
+    if marker not in browse_source:
+        raise RuntimeError("Could not find Browse helper insertion point")
+    browse_source = browse_source.replace(marker, browse_request_helper + marker, 1)
+
+old_mount = """    if (this.props.location.state?.user) {
+      this.setState({ username: this.props.location.state.user }, this.browse);
+    }
+"""
+new_mount = """    const { user } = getBrowseRequest(this.props);
+    if (user) {
+      this.setState({ username: user }, this.browse);
+    }
+"""
+if old_mount in browse_source:
+    browse_source = browse_source.replace(old_mount, new_mount, 1)
+elif "const { user } = getBrowseRequest(this.props);" not in browse_source:
+    raise RuntimeError("Could not update Browse initial user lookup")
+
+old_load_guard = """    if (this.props.location.state?.user) {
+      return;
+    }
+"""
+new_load_guard = """    if (getBrowseRequest(this.props).user) {
+      return;
+    }
+"""
+if old_load_guard in browse_source:
+    browse_source = browse_source.replace(old_load_guard, new_load_guard, 1)
+elif "if (getBrowseRequest(this.props).user)" not in browse_source:
+    raise RuntimeError("Could not update Browse saved-state guard")
+
+browse_source = browse_source.replace(
+    "this.props.location.state?.directory",
+    "getBrowseRequest(this.props).directory",
+)
+
+old_clear_query = """    if (getBrowseRequest(this.props).directory) {
+      this.props.history.replace(this.props.location.pathname, {});
+    }
+"""
+new_clear_query = """    if (getBrowseRequest(this.props).user) {
+      this.props.history.replace(this.props.location.pathname, {});
+    }
+"""
+if old_clear_query in browse_source:
+    browse_source = browse_source.replace(old_clear_query, new_clear_query, 1)
+elif "if (getBrowseRequest(this.props).user)" not in browse_source:
+    raise RuntimeError("Could not update Browse clear navigation")
+
+for marker in [
+    "const getBrowseRequest = (props) => {",
+    "const { user } = getBrowseRequest(this.props);",
+    "if (getBrowseRequest(this.props).user)",
+    "getBrowseRequest(this.props).directory",
+]:
+    if marker not in browse_source:
+        raise RuntimeError("SAFETY CHECK FAILED: Browse query support missing: " + marker)
+
+BROWSE_TARGET.write_text(browse_source)
 
 # ============================================================
 # 2. SYSTEM INFO - REMOVE SHUTDOWN / RESTART UI
@@ -971,10 +1105,18 @@ DOWNLOAD_SERVICE_TARGET.write_text(download_source)
 # 4. FINAL SAFETY CHECKS
 # ============================================================
 final_response = RESPONSE_TARGET.read_text()
+final_browse_request = BROWSE_TARGET.read_text()
 final_browse = BROWSE_TARGET.read_text()
 # ------------------------------------------------------------
 # Verify per-result Browse button
 # ------------------------------------------------------------
+if "window.open(browseUrl, '_blank', 'noopener,noreferrer');" not in final_response:
+    raise RuntimeError("SAFETY CHECK FAILED: Browse must open a separate tab")
+if "directory=' + encodeURIComponent(directory)" not in final_response:
+    raise RuntimeError("SAFETY CHECK FAILED: folder Browse URL parameter missing")
+if "const getBrowseRequest = (props) => {" not in final_browse_request:
+    raise RuntimeError("SAFETY CHECK FAILED: Browse query-string support missing")
+
 for marker in [
     "handleBrowseUser = (username) =>",
     "this.props.history.push",
