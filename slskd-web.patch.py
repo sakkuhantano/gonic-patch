@@ -29,7 +29,7 @@ TRANSFER_LIST_TARGET = Path(
 # ============================================================
 # 1. SEARCH DETAIL - FORMAT FILTER
 # ============================================================
-search_source = SEARCH_TARGET.read_text()
+search_source = SEARCH_TARGET.read_text(encoding="utf-8")
 # ------------------------------------------------------------
 # 1A. Add format options + filtering helper
 # ------------------------------------------------------------
@@ -221,12 +221,12 @@ if 'className="search-options-format"' not in search_source:
     print("[slskd-patch] Added Format dropdown")
 else:
     print("[slskd-patch] Format dropdown already present")
-SEARCH_TARGET.write_text(search_source)
+SEARCH_TARGET.write_text(search_source, encoding="utf-8")
 
 # ============================================================
 # 1G. SEARCH RESULT - ADD BROWSE BUTTON FOR EACH USER
 # ============================================================
-response_source = RESPONSE_TARGET.read_text()
+response_source = RESPONSE_TARGET.read_text(encoding="utf-8")
 
 if "import { urlBase } from '../../config';" not in response_source:
     marker = "import * as transfers from '../../lib/transfers';\n"
@@ -389,12 +389,12 @@ if "export default withRouter(Response);" not in response_source:
         1,
     )
 
-RESPONSE_TARGET.write_text(response_source)
+RESPONSE_TARGET.write_text(response_source, encoding="utf-8")
 print("[slskd-patch] Added per-result Browse button")
 # ============================================================
 # 1K. OPEN BROWSE IN A SEPARATE APP TAB, KEEP SEARCH RESULTS
 # ============================================================
-response_source = RESPONSE_TARGET.read_text()
+response_source = RESPONSE_TARGET.read_text(encoding="utf-8")
 
 old_user_handler = """  handleBrowseUser = (username) => {
     if (!username) {
@@ -447,13 +447,13 @@ if old_directory_handler in response_source:
 elif "directory=' + encodeURIComponent(directory)" not in response_source:
     raise RuntimeError("Could not safely update folder Browse navigation")
 
-RESPONSE_TARGET.write_text(response_source)
+RESPONSE_TARGET.write_text(response_source, encoding="utf-8")
 
 
 # ============================================================
 # 1H. BROWSE - USE FUNCTIONAL STATE UPDATE
 # ============================================================
-browse_source = BROWSE_TARGET.read_text()
+browse_source = BROWSE_TARGET.read_text(encoding="utf-8")
 old_browse_state = """    this.setState({ browseError: undefined, browseState: 'pending', username });
 """
 new_browse_state = """    this.setState((previousState) => ({
@@ -470,12 +470,12 @@ elif new_browse_state in browse_source:
     print("[slskd-patch] Browse state update already fixed")
 else:
     raise RuntimeError("Could not find Browse state update to patch")
-BROWSE_TARGET.write_text(browse_source)
+BROWSE_TARGET.write_text(browse_source, encoding="utf-8")
 
 # ============================================================
 # 1H. BROWSE PAGE - USE ROUTER USERNAME WHEN INPUT IS EMPTY
 # ============================================================
-browse_source = BROWSE_TARGET.read_text()
+browse_source = BROWSE_TARGET.read_text(encoding="utf-8")
 old = """    const username = this.inputtext.inputRef.current.value;
 """
 new = """    const username =
@@ -488,11 +488,11 @@ elif new in browse_source:
     print("[slskd-patch] Browse username fallback already present")
 else:
     raise RuntimeError("Could not find Browse username input read")
-BROWSE_TARGET.write_text(browse_source)
+BROWSE_TARGET.write_text(browse_source, encoding="utf-8")
 # ============================================================
 # 1I. BROWSE PAGE - SUPPORT OPENING A SINGLE SEARCH RESULT FOLDER
 # ============================================================
-browse_source = BROWSE_TARGET.read_text()
+browse_source = BROWSE_TARGET.read_text(encoding="utf-8")
 
 old_clear = """  clear = () => {
     this.setState(initialState, () => {
@@ -578,12 +578,12 @@ elif new_status in browse_source:
 else:
     raise RuntimeError("Could not find Browse status polling guard")
 
-BROWSE_TARGET.write_text(browse_source)
+BROWSE_TARGET.write_text(browse_source, encoding="utf-8")
 
 # ============================================================
 # 1J. DOWNLOADS - SHOW LIVE PER-FILE DOWNLOAD SPEED
 # ============================================================
-transfers_source = TRANSFERS_TARGET.read_text()
+transfers_source = TRANSFERS_TARGET.read_text(encoding="utf-8")
 
 if 'const previousTransferSamples = useRef(new Map());' not in transfers_source:
     old = "import React, { useEffect, useMemo, useState } from 'react';"
@@ -643,9 +643,9 @@ elif "const transfersWithSpeed = response.map((user) => ({" in transfers_source:
     print("[slskd-patch] Live download speed sampling already present")
 else:
     raise RuntimeError("Could not find Transfers API response handling")
-TRANSFERS_TARGET.write_text(transfers_source);
+TRANSFERS_TARGET.write_text(transfers_source, encoding="utf-8");
 
-transfer_list_source = TRANSFER_LIST_TARGET.read_text()
+transfer_list_source = TRANSFER_LIST_TARGET.read_text(encoding="utf-8")
 if 'className="transferlist-speed"' not in transfer_list_source:
     header_marker = """                    <Table.HeaderCell className="transferlist-progress">
                       Progress
@@ -675,12 +675,12 @@ if 'className="transferlist-speed"' not in transfer_list_source:
     print("[slskd-patch] Added Download Speed column")
 else:
     print("[slskd-patch] Download Speed column already present")
-TRANSFER_LIST_TARGET.write_text(transfer_list_source)
+TRANSFER_LIST_TARGET.write_text(transfer_list_source, encoding="utf-8")
 
 # ============================================================
 # 1L. BROWSE - READ USER AND DIRECTORY FROM QUERY STRING
 # ============================================================
-browse_source = BROWSE_TARGET.read_text()
+browse_source = BROWSE_TARGET.read_text(encoding="utf-8")
 
 browse_request_helper = """const getBrowseRequest = (props) => {
   const query = new URLSearchParams(props.location.search);
@@ -751,12 +751,12 @@ for marker in [
     if marker not in browse_source:
         raise RuntimeError("SAFETY CHECK FAILED: Browse query support missing: " + marker)
 
-BROWSE_TARGET.write_text(browse_source)
+BROWSE_TARGET.write_text(browse_source, encoding="utf-8")
 
 # ============================================================
 # 2. SYSTEM INFO - REMOVE SHUTDOWN / RESTART UI
 # ============================================================
-info_source = INFO_TARGET.read_text()
+info_source = INFO_TARGET.read_text(encoding="utf-8")
 # ------------------------------------------------------------
 # 2A. Remove restart/shutdown imports
 # ------------------------------------------------------------
@@ -905,11 +905,11 @@ info_source = info_source.replace(
     1,
 )
 
-INFO_TARGET.write_text(info_source)
+INFO_TARGET.write_text(info_source, encoding="utf-8")
 # ============================================================
 # 3. APPLICATION.JS - REMOVE FRONTEND LIFECYCLE API EXPORTS
 # ============================================================
-application_source = APPLICATION_TARGET.read_text()
+application_source = APPLICATION_TARGET.read_text(encoding="utf-8")
 # ------------------------------------------------------------
 # 3A. Remove restart()
 # ------------------------------------------------------------
@@ -951,11 +951,11 @@ else:
         "Could not safely remove shutdown() API"
     )
 
-APPLICATION_TARGET.write_text(application_source)
+APPLICATION_TARGET.write_text(application_source, encoding="utf-8")
 # ============================================================
 # 4. DOWNLOAD SERVICE - CLEANUP EMPTY INCOMPLETE DIRECTORIES
 # ============================================================
-download_source = DOWNLOAD_SERVICE_TARGET.read_text()
+download_source = DOWNLOAD_SERVICE_TARGET.read_text(encoding="utf-8")
 
 # ------------------------------------------------------------
 # 4A. Add recursive cleanup helper
@@ -1099,13 +1099,13 @@ else:
     print(
         "[slskd-patch] Recursive incomplete-directory cleanup call already present"
     )
-DOWNLOAD_SERVICE_TARGET.write_text(download_source)
+DOWNLOAD_SERVICE_TARGET.write_text(download_source, encoding="utf-8")
 # ============================================================
 # 4. FINAL SAFETY CHECKS
 # ============================================================
-final_response = RESPONSE_TARGET.read_text()
-final_browse_request = BROWSE_TARGET.read_text()
-final_browse = BROWSE_TARGET.read_text()
+final_response = RESPONSE_TARGET.read_text(encoding="utf-8")
+final_browse_request = BROWSE_TARGET.read_text(encoding="utf-8")
+final_browse = BROWSE_TARGET.read_text(encoding="utf-8")
 # ------------------------------------------------------------
 # Verify per-result Browse button
 # ------------------------------------------------------------
@@ -1150,12 +1150,12 @@ if "const { user } = getBrowseRequest(this.props);" not in final_browse:
     raise RuntimeError(
         "SAFETY CHECK FAILED: Browse router state callback missing"
     )
-final_search = SEARCH_TARGET.read_text()
-final_info = INFO_TARGET.read_text()
-final_application = APPLICATION_TARGET.read_text()
-final_download = DOWNLOAD_SERVICE_TARGET.read_text()
-final_transfers = TRANSFERS_TARGET.read_text()
-final_transfer_list = TRANSFER_LIST_TARGET.read_text()
+final_search = SEARCH_TARGET.read_text(encoding="utf-8")
+final_info = INFO_TARGET.read_text(encoding="utf-8")
+final_application = APPLICATION_TARGET.read_text(encoding="utf-8")
+final_download = DOWNLOAD_SERVICE_TARGET.read_text(encoding="utf-8")
+final_transfers = TRANSFERS_TARGET.read_text(encoding="utf-8")
+final_transfer_list = TRANSFER_LIST_TARGET.read_text(encoding="utf-8")
 # ------------------------------------------------------------
 # Search format filter
 # ------------------------------------------------------------
